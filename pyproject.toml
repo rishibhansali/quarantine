@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "quarantine-ifc"
+version = "0.0.0"
+description = "Planning scaffold for an agent information-flow security framework; no runtime yet"
+requires-python = ">=3.14"
+authors = [{name = "Rishi Bhansali"}]
+
+[project.urls]
+Repository = "https://github.com/rishibhansali/quarantine"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/quarantine_ifc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

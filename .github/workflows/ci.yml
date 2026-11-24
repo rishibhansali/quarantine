@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Create isolated environment
+        run: python -m venv .venv
+      - name: Install locked development dependencies and scaffold
+        run: |
+          .venv/bin/python -m pip install -r requirements-dev.txt
+          .venv/bin/python -m pip install --no-build-isolation -e .
+      - name: Test
+        run: .venv/bin/python -m pytest
+      - name: Build
+        run: .venv/bin/python -m build --no-isolation
+      - name: Smoke test built wheel
+        run: |
+          python -m venv .venv-wheel
+          .venv-wheel/bin/python -m pip install --no-deps dist/*.whl
+          .venv-wheel/bin/python -c 'import quarantine_ifc; from importlib.metadata import version; assert version("quarantine-ifc") == "0.0.0"'
