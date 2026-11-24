@@ -38,6 +38,10 @@ class Gateway:
     async def execute(self, request: ToolRequest, *,
                       context: ExecutionContext) -> ToolReceipt: ...
 
+class DisclosureMediator:
+    def authorize(self, refs: tuple[ValueRef, ...], *, destination: Principal,
+                  context: ExecutionContext) -> DisclosurePermit: ...
+
 class Quarantine:
     async def run(self, intent: TrustedIntent, *,
                   budget: BudgetLimits) -> RunResult: ...
@@ -53,6 +57,17 @@ class Quarantine:
 `ToolReceipt` records outcome, idempotency key and result references; `Principal`
 is a canonical authenticated identity. `derive` and producer registration are
 trusted-runtime APIs, not endpoints available to models or untrusted clients.
+
+`DisclosurePermit` binds the immutable value digests, run and destination to a
+single approved serialization. Trusted serializers require it; a permit for a
+different value or destination is rejected. Model providers, final user output,
+approval previews, tools and telemetry all use this mediator. Model adapters
+also reserve budget before I/O. This is an in-process trusted-code contract,
+not containment of arbitrary hostile Python executing in the host process.
+
+The planner's plan nodes use selection IDs from a host-created table. Validation
+resolves them to existing trusted control references without elevating model
+literals. The original untrusted proposal is retained separately for auditing.
 
 `ToolAdapter` declares schema digest, control/payload fields, source reader policy,
 canonicalization, `execute`, and optional `reconcile(idempotency_key)` semantics.

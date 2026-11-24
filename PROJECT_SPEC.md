@@ -92,6 +92,8 @@ instead of quietly relaxing the boundary.
 | FR-16 | Demo MUST isolate document, email, database and workspace tools using synthetic fixtures | Filesystem/network boundary tests, M4 |
 | FR-17 | Evaluation MUST compare baseline, prompt guardrails and Quarantine with common tasks and model settings | Manifest and scoring checks, M4/M6 |
 | FR-18 | Dashboard MUST show ordered execution, lineage, decisions, budgets and measured evaluations | UI acceptance walkthrough, M5/M6 |
+| FR-19 | Every disclosure sink MUST use a common reader-authorization mediator before serialization, including provider, approval UI, final output and telemetry | Sink mismatch/canary tests, M2/M3/M5 |
+| FR-20 | Planner selection IDs MUST resolve only to existing host-authorized controls; validation MUST NOT elevate arbitrary model literals | Binding and forged-selection tests, M2 |
 
 | ID | Nonfunctional requirement | Acceptance evidence |
 |---|---|---|

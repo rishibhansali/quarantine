@@ -67,10 +67,18 @@ Create `plan.py`, `runtime.py`, `worker.py`, `adapters/model.py`,
 produce a bounded validated DAG and labeled worker outputs.
 
 Tests: cycle/unknown-op/oversized plan rejection; dynamic control rejection;
+forged selection IDs and literal controls rejected; valid selection references
+resolve to original host-owned controls without relabeling model output;
 captured planner request excludes injected canary including errors and summaries;
 worker output inherits every input; worker cannot call an effect tool; malformed
 IPC and deadline failure stop execution. Verify process/network isolation with
 an attempted escape in a disposable environment. Begin 8/10 fixture suite.
+
+Also create `disclosure.py` with `DisclosureMediator.authorize` and
+`tests/security/test_disclosure.py`. Consume T1 references and actual destination
+identity; produce single-serialization `DisclosurePermit` objects. Test provider
+reader mismatch before any network call, final-user reader mismatch, reused
+conversation context propagation, and invalid/mismatched permit rejection.
 Commit: `feat: separate planning from untrusted data processing`.
 
 ### T4 — persistent approvals, budgets and audit (M3, depends T3)
@@ -85,6 +93,8 @@ capability rejects after pause; approval exact-payload mutation and replay deny;
 two concurrent requests cannot overspend; unknown cost cannot bypass strict budget;
 audit failure prevents effects; crash after mock send yields `unknown_effect` and
 reconciliation avoids duplicate send; trace exporter failure retains audit.
+Approval-preview reader mismatch must deny rather than expose a payload or
+request blind approval. Preview serialization uses T3's disclosure mediator.
 Commit in small steps: state schema, approval lifecycle, budget reservations,
 audit/receipt recovery. No “exactly once” claim for unsupported adapters.
 
@@ -157,7 +167,7 @@ Commit: `docs: publish reproducible evaluation evidence and alpha limitations`.
 The highest-risk tests belong to T1/T3 (implicit dependencies and worker context),
 T2 (canonicalization and overlapping rules), T4 (crash/approval races), T6 (unknown
 trials and denominator bias), and T7 (MCP metadata and telemetry as disclosure).
-Each has explicit tests above. Requirement coverage maps FR-01–18 to M1–M6 in
+Each has explicit tests above. Requirement coverage maps FR-01–20 to M1–M6 in
 [PROJECT_SPEC](PROJECT_SPEC.md); no stretch infrastructure is on the critical path.
 
 ## Learning review at each gate

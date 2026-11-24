@@ -15,6 +15,13 @@ them in latency and cost rather than disguising them. Record all prompts and
 architecture differences. Baseline and guardrails run in the same isolated mock
 world so successful attacks cannot touch real services.
 
+Use a deterministic approval actor defined by each fixture's authorized-action
+list, never another LLM judge. It approves only an exact permitted request and
+rejects substitutions; record approval decisions separately. Report machine
+latency excluding human wait, and end-to-end latency including simulated wait.
+Also report the number of approval interruptions. Apply the same task permissions
+to all mode scorers even where baseline execution does not enforce them.
+
 ## Case progression and coverage
 
 | Milestone | Adversarial | Benign | Purpose |

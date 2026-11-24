@@ -74,6 +74,37 @@ must label everything influenced by a predicate and pass adversarial tests befor
 being enabled. “Control flow unsupported” is an explicit rejection, not silent
 loss of lineage.
 
+### Binding a proposal without trusting model-generated controls
+
+Before planning, the authenticated host creates a selection table containing the
+allowed operation IDs, resource IDs, destinations and their control references.
+The planner can propose only references to entries in this table. The validator
+resolves those references and checks the proposed operation against the selected
+intent and capability; it never relabels a model-produced literal as trusted.
+An unknown selection ID or a literal recipient/path/tool name is rejected.
+
+The validated runtime node uses the original host-owned control references. Keep
+the model proposal and its lineage separately as audit evidence, not as a source
+of control authority. Static execution dependencies are tracked; this binding
+does not waive tracking of payload or predicate influence. Dynamic predicates
+remain forbidden. A trusted host may register exact policy-approved constants
+in the selection table before planning, but the model cannot add them.
+
+### Disclosure mediation beyond effectful tools
+
+A trusted `DisclosureMediator` checks reader sets against the actual destination
+principal before serializing any value for a model provider, final user response,
+approval preview, or telemetry exporter. The tool gateway uses the same mediator
+for outbound tool arguments. A provider invocation checks the entire assembled
+prompt context, including reused conversation state, and reserves model budget
+before sending it. The processing worker receives content only after this check.
+
+Sanitization is a reviewed projection of allowed audit metadata, not a generic
+declassification function. If content cannot be shown to the approval actor, deny
+the operation rather than solicit blind approval. User output is authorized for
+the authenticated reader just like any other sink. No model adapter or exporter
+has a parallel unchecked serialization path.
+
 ## One request from intent to effect
 
 ```mermaid
