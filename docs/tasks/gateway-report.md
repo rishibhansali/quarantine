@@ -164,3 +164,53 @@ denies before the ledger changes. Suggested exercise: make the body private to
 the recipient alone, rerun, and observe FLOW_FORBIDDEN because the adapter is also
 a reader. The lesson is that provenance, authority and confidentiality are three
 separate checks; typed model content does not acquire control authority.
+
+## Independent-review follow-up: overlapping calls and external cancellation
+
+Preserved the reviewer's two focused checks as permanent regression tests in
+`tests/integration/test_gateway.py`. No production or example code changed, no
+implementation defect appeared, and no new setup or dependencies were needed.
+The follow-up commit SHA is supplied in the worker completion message.
+
+- `test_overlapping_requests_respect_single_call_cap` suspends the first adapter
+  on an asyncio Event, then starts seven distinct-node requests. Per-contender
+  Events confirm each enters execute while the first call remains suspended;
+  all tasks must still be pending before release. With eight available capability
+  uses but max_calls=1, release produces exactly one effect and one spent use;
+  the seven contenders deny with BUDGET_EXCEEDED.
+- `test_external_cancellation_after_effect_blocks_same_request_retry` records an
+  effect and signals an Event before the adapter suspends. The test cancels the
+  execution task externally, observes propagated CancelledError and the completion
+  audit's unknown_effect status, then retries the identical request. Retry returns
+  REQUEST_UNCERTAIN with the original canonical hash, and total effects and spent
+  capability uses remain one. The adapter release Event is set before retry so a
+  regression would reveal an extra effect directly rather than merely hang.
+
+Both tests use deterministic Event synchronization with no timing sleeps. A
+10-second asyncio timeout is only a deadlock watchdog; it does not establish
+ordering. TaskGroup ensures tasks are cleaned up even if an assertion fails.
+The tests passed on their first run against the already-reviewed implementation;
+no new failing behavior or production fix is claimed.
+
+Follow-up verification supersedes the earlier test counts:
+
+```text
+.venv/bin/python -m pytest tests/integration/test_gateway.py
+54 passed in 0.37s
+
+.venv/bin/python -m pytest
+243 passed in 0.91s
+
+.venv/bin/python -m build --no-isolation
+Successfully built quarantine_ifc-0.0.0.tar.gz and quarantine_ifc-0.0.0-py3-none-any.whl
+
+.venv/bin/python examples/core_boundary.py
+authorized-body completed AUTHORIZED
+injected-recipient denied CAPABILITY_INVALID,CONSTRAINT_FAILED,CONTROL_UNTRUSTED
+authorized effects: 1
+injected-recipient effects: 0
+Local call cap only; audit is in memory; no durable exactly-once guarantee.
+```
+
+Only the assigned test file and this report changed. Main-tree integration and
+verification remain coordinator-owned; no subagents, push or merge were used.

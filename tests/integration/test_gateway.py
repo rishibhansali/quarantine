@@ -146,6 +146,89 @@ def test_last_use_race_has_exactly_one_effect():
     assert len(w.effects) == 1
 
 
+def test_overlapping_requests_respect_single_call_cap():
+    """Contenders enter execute while the first adapter awaits host release."""
+    w = World(uses=8, max_calls=1)
+
+    async def scenario():
+        entered = asyncio.Event()
+        release = asyncio.Event()
+
+        async def adapter(arguments):
+            entered.set()
+            await release.wait()
+            w.effects.append(arguments)
+            return {"sent": True}
+
+        w.binding = replace(w.binding, invoke=adapter)
+        w.gateway = w.make_gateway()
+        async with asyncio.timeout(10):  # Watchdog only; Events determine ordering.
+            async with asyncio.TaskGroup() as group:
+                first = group.create_task(w.gateway.execute(w.request, context=w.context))
+                await entered.wait()
+                started = [asyncio.Event() for _ in range(7)]
+
+                async def contend(index, ready):
+                    ready.set()
+                    # No intervening await: the task enters execute before yielding.
+                    request = replace(w.request, node_id=f"contender-{index}")
+                    return await w.gateway.execute(request, context=w.context)
+
+                contenders = [group.create_task(contend(index, ready))
+                              for index, ready in enumerate(started)]
+                await asyncio.gather(*(ready.wait() for ready in started))
+                assert not first.done() and all(not task.done() for task in contenders)
+                assert not w.effects and w.remaining() == 7
+                release.set()
+            receipts = [first.result(), *(task.result() for task in contenders)]
+        assert receipts[0].status == "completed"
+        assert all(receipt.status == "denied" and
+                   "BUDGET_EXCEEDED" in receipt.decision.reason_codes
+                   for receipt in receipts[1:])
+
+    asyncio.run(scenario())
+    assert len(w.effects) == 1 and w.remaining() == 7
+
+
+def test_external_cancellation_after_effect_blocks_same_request_retry():
+    """Cancel the running task only after its adapter records an actual effect."""
+    w = World(uses=8, max_calls=8)
+
+    async def scenario():
+        effect_recorded = asyncio.Event()
+        release = asyncio.Event()
+
+        async def adapter(arguments):
+            w.effects.append(arguments)
+            effect_recorded.set()
+            await release.wait()
+            return {"sent": True}
+
+        w.binding = replace(w.binding, invoke=adapter)
+        w.gateway = w.make_gateway()
+        async with asyncio.timeout(10):
+            async with asyncio.TaskGroup() as group:
+                execution = group.create_task(w.gateway.execute(w.request, context=w.context))
+                await effect_recorded.wait()
+                assert len(w.effects) == 1 and not execution.done()
+                assert execution.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await execution
+            assert execution.cancelled()
+            assert w.audit[-1].phase == "completion"
+            assert w.audit[-1].status == "unknown_effect"
+            # Let a wrongly retried adapter finish, exposing a duplicate effect
+            # immediately rather than depending on the watchdog to fail the test.
+            release.set()
+            retry = await w.gateway.execute(w.request, context=w.context)
+        assert retry.status == "unknown_effect" and retry.output is None
+        assert retry.decision.reason_codes == ("REQUEST_UNCERTAIN",)
+        assert retry.decision.request_hash == w.audit[0].decision.request_hash
+
+    asyncio.run(scenario())
+    assert len(w.effects) == 1 and w.remaining() == 7
+
+
 @pytest.mark.parametrize("stage", ["before", "completion"])
 def test_audit_failure_cannot_claim_no_effect_after_invocation(stage):
     w = World()
