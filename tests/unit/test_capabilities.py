@@ -46,15 +46,37 @@ def test_each_wrong_scope_denied_without_burning_use(field):
     assert store.consume(handle, scope=scope, now=NOW).remaining_uses == 0
 
 
-def test_destination_none_does_not_match_explicit_and_no_wildcard():
+def test_literal_asterisk_is_not_wildcard():
     store = CapabilityStore()
     handle = grant(store, destination='person', resource='*')
-    with pytest.raises(CapabilityError):
-        store.consume(handle, scope=CapabilityScope(**SCOPE), now=NOW)
     scope = CapabilityScope(**{**SCOPE, 'destination': 'person', 'resource': '*'})
+    with pytest.raises(CapabilityError):
+        store.consume(handle, scope=replace(scope, resource='record'), now=NOW)
+    assert store.validate(handle, scope=scope, now=NOW).remaining_uses == 1
+    assert store.consume(handle, scope=scope, now=NOW).remaining_uses == 0
+
+
+def test_destination_none_does_not_match_explicit():
+    store = CapabilityStore()
+    handle = grant(store, destination='person')
+    scope = CapabilityScope(**{**SCOPE, 'destination': 'person'})
     with pytest.raises(CapabilityError):
         store.consume(handle, scope=replace(scope, destination=None), now=NOW)
     assert store.consume(handle, scope=scope, now=NOW).remaining_uses == 0
+
+
+def test_fresh_store_rejects_valid_handle_from_another_store():
+    store_a = CapabilityStore()
+    handle = grant(store_a)
+    scope = CapabilityScope(**SCOPE)
+    assert store_a.validate(handle, scope=scope, now=NOW).remaining_uses == 1
+    store_b = CapabilityStore()
+    for method in (store_b.validate, store_b.consume):
+        with pytest.raises(CapabilityError):
+            method(handle, scope=scope, now=NOW)
+    with pytest.raises(CapabilityError):
+        store_b.revoke(handle)
+    assert store_a.consume(handle, scope=scope, now=NOW).remaining_uses == 0
 
 
 @pytest.mark.parametrize('offset', [1, 2])

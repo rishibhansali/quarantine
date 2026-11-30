@@ -95,3 +95,29 @@ API exists. A fresh store after restart contains no grants, so previous handles
 fail closed; the host must not silently recreate/regrant them. Python object
 immutability is an API contract, not isolation from malicious in-process code.
 Issuance remains a trusted-host API and does not authenticate arbitrary callers.
+
+## Review follow-up: isolated wildcard and fresh-store checks
+
+Strengthened `test_literal_asterisk_is_not_wildcard` so issued and requested
+scope both use destination `person`, and only resource changes from `*` to
+`record`. The denied consumption leaves one use, which a subsequent exact-scope
+consumption spends successfully. Destination None rejection remains covered by
+a separate test.
+
+Added `test_fresh_store_rejects_valid_handle_from_another_store`: store A issues
+and validates a real handle, then fresh store B rejects validate, consume and
+revoke for that handle. Store A can still consume its grant afterwards. This
+covers unknown hash lookup and the fresh-store behavior relevant after restart,
+rather than malformed handle rejection alone.
+
+Current verification (supersedes the earlier counts):
+- `.venv/bin/python -m pytest tests/unit/test_capabilities.py`: 75 passed.
+- `.venv/bin/python -m pytest`: 76 passed.
+- `.venv/bin/python -m build --no-isolation`: sdist and wheel built successfully.
+- `git diff --check`: clean.
+
+Both strengthened tests pass against the existing implementation; no defect or
+implementation change was needed. Only the assigned test and report files changed
+in this follow-up. No new setup requirements or dependencies. Follow-up commit
+SHA is returned with worker_done; main-tree integration verification remains the
+coordinator's responsibility.
