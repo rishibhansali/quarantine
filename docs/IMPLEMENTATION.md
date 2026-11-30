@@ -60,8 +60,22 @@ and independently re-reviewed. Gateway passed; externally scheduled overlap and
 cancellation checks were then added as permanent tests. Separate no-ff merges
 preserve the component rollback path.
 
-The core walkthrough and CI now run an actual installed-wheel synthetic example,
-with one authorized effect and zero injected-recipient effects. Full branch
-review, GitHub CI, PR merge and MAIN verification are the remaining release gates
-for this batch. No model/security benchmark, durable approval or persistence
-claim follows from these component tests.
+PR #1 merged as 21f61ff on 2026-11-30 after final independent review and GitHub CI.
+MAIN verification passed: 244 tests, wheel/sdist build, isolated installed-wheel
+imports, pip check and synthetic example (one authorized effect, zero injected
+recipient effects). All batch-1 worker/review worktrees and branches were removed;
+the pre-existing mudskipper workspace was left untouched. GitHub contributor
+verification returned only rishibhansali. No model benchmark, durable approval or
+persistence claim follows from these component tests.
+
+## Batch 2 — plan validation and disclosure mediation
+
+| Owner | Exclusive files | Deliverable |
+|---|---|---|
+| plan worker | `src/quarantine_ifc/plan.py`, `tests/unit/test_plan.py`, `tests/security/test_planner_isolation.py`, `docs/tasks/plan-report.md` | Bounded DAG, host selections, planner-safe messages |
+| disclosure worker | `src/quarantine_ifc/disclosure.py`, `tests/security/test_disclosure.py`, `docs/tasks/disclosure-report.md` | Reader-authorized single-use serialization permits |
+| coordinator | All other files, integration and PR | Runtime/worker follow-up after contracts are verified |
+
+Both tasks branch from the same committed preparation state. No isolated worker
+or model provider is claimed until the following runtime/IPC task is implemented
+and verified. Paid model calls remain outside these no-key deterministic tests.
