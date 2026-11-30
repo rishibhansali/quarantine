@@ -279,3 +279,25 @@ def test_child_cancellation_without_owner_request_is_worker_failure(monkeypatch)
         assert owner.cancelling() == 0
         assert calls == ['run', 'rm', 'ps']
     asyncio.run(scenario())
+
+
+def test_pending_entry_cancellation_propagates_without_launching(monkeypatch):
+    async def scenario():
+        calls = []
+        async def command(argv, payload=None):
+            calls.append(argv[1])
+            if argv[1] == 'run':
+                await asyncio.sleep(30)
+            return 0, b''
+        monkeypatch.setattr(worker, '_command', command)
+        async def invoke():
+            asyncio.current_task().cancel('pending caller cancellation')
+            return await worker.DockerWorker(IMAGE).process(b'[0]')
+        owner = asyncio.create_task(invoke())
+        with pytest.raises(asyncio.CancelledError, match='pending caller cancellation'):
+            await owner
+        assert owner.cancelled()
+        assert owner.cancelling() == 1
+        assert calls == []
+        assert not (asyncio.all_tasks() - {asyncio.current_task()})
+    asyncio.run(scenario())

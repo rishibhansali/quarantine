@@ -167,6 +167,9 @@ class DockerWorker:
 
     async def process(self, payload: bytes) -> JsonValue:
         """Validate before release; cancellation propagates after bounded cleanup."""
+        # Deliver pending caller cancellation before counting historical requests
+        # or creating owned resources. A caught earlier request does not re-fire.
+        await asyncio.sleep(0)
         _input(payload)
         name = 'quarantine-worker-' + secrets.token_hex(16)
         argv = ['docker', 'run', '--pull=never', '--network=none', '--read-only',
