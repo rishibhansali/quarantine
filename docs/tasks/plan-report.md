@@ -1,5 +1,56 @@
 # Bounded plan worker report
 
+## P2 review follow-up: bound collections before copying
+
+Implemented in `ec690874ae40994b682b1b395a74b100fc798498`; this report update
+follows in a separate documentation commit. Changes for this follow-up are only
+`src/quarantine_ifc/plan.py`, `tests/unit/test_plan.py`, and this report.
+Author and committer were verified as Rishi Bhansali with the repository's
+specified email and no co-author trailers.
+
+The shared tuple before-validator now checks exact built-in list/tuple type and
+the applicable length limit before conversion: `MAX_NODES` for nodes and
+`MAX_FIELDS` for inputs. Existing Pydantic field limits and nested instance
+revalidation remain enabled. Public signatures and bounds are unchanged.
+
+Four regression cases intercept tuple conversion for the exact oversized list
+at the public validation boundary: nodes/inputs, each in a programmatic dict and
+a `model_construct` proposal (including a constructed nested node). All four
+failed against the original implementation with “oversized collection reached
+tuple conversion.” They now pass and also assert that direct model validation
+reports the collection size limit. The conversion interception is module-local;
+host fixtures are built before interception, and no memory threshold is used.
+Two additional cases verify that maximum-length lists become immutable tuples,
+exact tuples remain accepted, and generators, dictionaries and list subclasses
+remain rejected for both fields.
+
+Inspection of the remaining conversion sites found no equivalent unbounded
+prevalidation copy: host/validated record collections check exact types and
+lengths before iterating or building sets, bound-node conversions consume
+validated proposal fields, and planner projection copies fields only after host
+table validation. No changes outside the assigned module were needed.
+
+Final follow-up verification in the isolated worktree:
+
+```text
+.venv/bin/python -m pytest tests/unit/test_plan.py tests/security/test_planner_isolation.py -q
+62 passed in 0.13s
+.venv/bin/python -m pytest
+306 passed in 0.87s
+.venv/bin/python -m build --no-isolation
+Successfully built quarantine_ifc-0.0.0.tar.gz and quarantine_ifc-0.0.0-py3-none-any.whl
+git diff --check
+passed
+```
+
+No new setup steps or dependencies. This prevents the validator's oversized
+tuple copy; it cannot prevent a caller from allocating a large input list before
+calling the API. Other experimental-boundary limitations below still apply.
+Independent re-review, integration and main-tree verification remain with the
+coordinator. No subagents, push or merge were used.
+
+## Original implementation record
+
 Status: implemented and verified in the assigned isolated worktree. Main-tree
 integration, full tests and build remain the coordinator's acceptance gate.
 Implementation commit: `879d89824250c21193e9e0e146c7838b645d5bc0`.
