@@ -1,5 +1,59 @@
 # Bounded runtime worker report
 
+## Independent-review follow-up: present null recipient
+
+Fixed P2 preflight drift in `fab5aec29b63147b1e773ec341416638282c1abe`.
+Only `src/quarantine_ifc/runtime.py`, `tests/integration/test_runtime.py` and
+this report changed. Author/committer were verified as Rishi Bhansali with the
+prescribed email and no co-author trailers. No new setup steps or dependencies.
+
+CapabilityScope permits destination=None for operations without a recipient,
+while Gateway rejects a present recipient whose resolved value is null. Runtime
+previously collapsed these cases with dict.get. Preflight now validates required
+resource_id and present recipient as exact strings, nonblank after stripping,
+with length at most 4096, matching Gateway's actual identifier checks. It does
+not strip or normalize their values. Absent recipient remains legitimate and
+continues to map to destination=None. Capability and execution checks remain.
+
+The regression uses two real request_effect nodes with a shared host body: a
+normal send followed by a null-recipient send with a valid destination=None
+capability. Before the fix, the test failed with DID NOT RAISE
+RuntimeExecutionError, reproducing the reported late failure. After the fix it
+asserts PREFLIGHT_FAILED and empty tool/processor ledgers. Parameterized coverage
+also checks recipient and resource_id values null, bool, int, float, list, object,
+empty string, whitespace and a 4097-character string. Those other cases already
+rejected through CapabilityScope before the fix; inspection found no analogous
+resource gap because resource is required and always validated by that class.
+A separate real read test proves absent recipient still succeeds with a None
+destination capability. No other control fields received string restrictions.
+
+Observed verification after the fix:
+
+```text
+.venv/bin/python -m pytest tests/integration/test_runtime.py -k 'invalid_later_tool_control or absent_recipient' -q
+Before fix: 1 failed, 18 passed, 29 deselected
+.venv/bin/python -m pytest tests/integration/test_runtime.py tests/security/test_runtime_flow.py -q
+61 passed in 0.37s
+.venv/bin/python -m pytest
+404 passed in 1.13s
+.venv/bin/python -m build --no-isolation
+Successfully built quarantine_ifc-0.0.0.tar.gz and quarantine_ifc-0.0.0-py3-none-any.whl
+.venv/bin/python examples/bounded_runtime.py
+authorized status: completed; authorized processor calls: 1; authorized effects: 1
+denied disclosure status: denied; denied disclosure processor calls: 0; denied disclosure effects: 0
+git diff --check
+passed
+```
+
+The example still labels its processor a test double and disclaims OS isolation
+and durable exactly-once/resume. Public interfaces and earlier limitations are
+unchanged. Identifier checks duplicate Gateway's current private implementation;
+future Gateway constraint changes require keeping this preflight check aligned.
+No public API refactor was introduced. Independent re-review, integration and
+MAIN-tree verification remain with the coordinator.
+
+## Original implementation record
+
 Status: implemented and verified in the assigned isolated worktree. Integration,
 independent review, and full tests/build from MAIN remain coordinator acceptance
 work. No subagents, push, merge, live workspace tools, provider calls or new
