@@ -22,6 +22,10 @@ jobs:
           .venv/bin/python -m pip install --no-build-isolation -e .
       - name: Test
         run: .venv/bin/python -m pytest
+      - name: Real Docker isolation and runtime tests
+        run: |
+          docker pull python@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+          QUARANTINE_DOCKER_TESTS=1 .venv/bin/python -m pytest tests/security/test_worker_container.py
       - name: Build
         run: .venv/bin/python -m build --no-isolation
       - name: Smoke test built wheel
@@ -32,3 +36,7 @@ jobs:
           .venv-wheel/bin/python -m pip check
           .venv-wheel/bin/python -c 'from quarantine_ifc.provenance import ProvenanceStore; from quarantine_ifc.policy import Policy; from quarantine_ifc.capabilities import CapabilityStore; from importlib.metadata import version; assert version("quarantine-ifc") == "0.0.0"'
           .venv-wheel/bin/python examples/core_boundary.py
+          .venv-wheel/bin/python examples/bounded_runtime.py
+          mkdir -p .local
+          docker build --network=none --pull=false --iidfile .local/worker-image-id containers/worker
+          .venv-wheel/bin/python examples/bounded_runtime.py --image-id "$(cat .local/worker-image-id)"

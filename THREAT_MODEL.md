@@ -2,6 +2,13 @@
 
 **Status:** proposed, subject to implementation validation. No formal guarantees.
 
+Current offline execution evidence is in the [runtime walkthrough](docs/RUNTIME_WALKTHROUGH.md).
+Docker tests exercise network/filesystem/resource restrictions and synthetic
+secret exclusion. The daemon, CLI/config, reviewed image, host and kernel remain
+trusted; immutable image IDs do not establish image safety. Container cleanup is
+bounded best effort, and replay admission is process-local. No live model-security
+claim follows from these tests.
+
 ## Assets, adversary, assumptions
 
 Protect confidential synthetic records, approved destinations, tool credentials,

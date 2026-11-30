@@ -86,4 +86,40 @@ the fix and four mutation-verified regressions passed independent re-review.
 Combined feature-branch verification: 343 tests passed, wheel/sdist built,
 installed-wheel dependency check passed, and the core example retained one
 authorized effect and zero injected-recipient effects. MAIN verification remains
-pending. These are component checks, not model attack-success measurements.
+completed after merge as ff6c4bb: 343 tests, build, installed-wheel imports,
+dependency check and core example all passed on MAIN. PR #2 CI and independent
+integration review passed; worker worktrees/branches were removed. GitHub still
+lists only rishibhansali. These are component checks, not model attack-success measurements.
+
+## Batch 3 — isolated transport and bounded execution
+
+The approved architecture calls for a separate worker plus deterministic runtime.
+Use Docker restrictions for the offline worker; an ordinary subprocess would not
+provide the filesystem/network controls needed for this demonstration. A remote
+service adds infrastructure without helping the local synthetic demonstration.
+No paid model, arbitrary code execution, durable recovery or dashboard in this batch.
+
+| Owner | Exclusive files | Contract |
+|---|---|---|
+| container worker | `worker.py`, `containers/worker/`, `tests/unit/test_worker.py`, `tests/security/test_worker_container.py`, `docs/tasks/worker-report.md` | Async checked bytes to bounded JSON, restricted container, real isolation probes |
+| runtime worker | `runtime.py`, `tests/integration/test_runtime.py`, `tests/security/test_runtime_flow.py`, `examples/bounded_runtime.py`, `docs/tasks/runtime-report.md` | Static execution through disclosure and gateway with preserved provenance |
+| coordinator | Other files, shared docs/config, final Docker runtime demo | Reviews, no-ff integration, CI, MAIN verification and PR |
+
+Implementation steps and exact interfaces are in [worker task](tasks/worker.md)
+and [runtime task](tasks/runtime.md). They can proceed independently because the
+processor contract is an async callable accepting authorized bytes and returning
+JSON; runtime imports no concrete transport. After separate independent reviews,
+integrate and connect the actual Docker transport in an end-to-end synthetic
+example. Run real container probes locally and in CI alongside the full suite,
+build and installed-wheel checks. Check timeout/cancellation cleanup, output
+floods, private-reader denial, replay admission and all-input ancestry explicitly.
+
+Both components passed independent review after fixes for present-null recipient
+preflight and two cancellation scheduling cases. Each was integrated with its
+own no-ff merge. The coordinator added real Docker-to-runtime wiring and an
+integration regression (observed failing before wiring, then passing), and CI
+now runs real container tests and the installed-wheel Docker demo. Combined
+feature-branch verification: 468 tests passed with Docker enabled, wheel/sdist
+build and installed-wheel dependency check passed, real demo showed one allowed
+effect and zero processor calls/effects for denied disclosure. Final integration
+review, GitHub CI and MAIN verification remain pending.

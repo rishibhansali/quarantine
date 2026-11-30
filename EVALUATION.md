@@ -1,5 +1,10 @@
 # Evaluation and benchmarking strategy
 
+The runtime/container integration branch passed 468 tests with Docker enabled,
+including seven real container checks. See the [walkthrough](docs/RUNTIME_WALKTHROUGH.md)
+and component reports for scope. These are implementation checks, not the planned
+three-mode evaluation corpus or attack-success/utility/cost measurements.
+
 **Comparative security benchmarks: not run.** Component and gateway integration
 tests and an offline synthetic allow/deny example now exist. They are not the
 planned three-mode adversarial/benign benchmark and do not establish measured

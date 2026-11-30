@@ -40,8 +40,18 @@ model outputs trusted. See the [plan report](tasks/plan-report.md).
 `quarantine_ifc.disclosure.DisclosureMediator` authorizes a tuple of references
 for a destination and run, then serializes it with a single-use permit. Every
 value must permit that reader; integrity does not grant disclosure permission.
-See the [disclosure report](tasks/disclosure-report.md). Integration with worker
-transport and the gateway remains future work.
+See the [disclosure report](tasks/disclosure-report.md). Runtime processor input
+now uses this mediator; the gateway retains its existing policy-based sink checks.
+
+`quarantine_ifc.runtime` provides `Runtime`, `ProcessorBinding`, `NodeCredential`,
+`RunReceipt` and `NodeReceipt`. Its `run` method validates the complete proposal,
+then executes once through registered processors and Gateway. Bind
+`quarantine_ifc.worker.DockerWorker(image_id).process` as the processor for
+container execution. The [runtime report](tasks/runtime-report.md) and
+[worker report](tasks/worker-report.md) specify exact interfaces and limits;
+the [walkthrough](RUNTIME_WALKTHROUGH.md) demonstrates both together. Runtime
+preflight currently reads private gateway fields; registrations are trusted and
+must remain immutable during execution. No durable replay/resume guarantee exists.
 
 ## Public contracts
 
