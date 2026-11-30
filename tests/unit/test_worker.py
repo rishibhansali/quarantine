@@ -224,3 +224,58 @@ def test_real_cli_cancellation_reaps_process_and_readers(monkeypatch):
         assert processes[0].returncode is not None
         assert not (asyncio.all_tasks() - {asyncio.current_task()})
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('external_cancel', [True, False])
+@pytest.mark.parametrize('prior_cancel', [True, False])
+def test_timeout_then_cancellation_at_reap_completion(monkeypatch, external_cancel, prior_cancel):
+    async def scenario():
+        calls = []
+        async def command(argv, payload=None):
+            calls.append(argv[1])
+            if argv[1] == 'run':
+                try:
+                    await asyncio.sleep(30)
+                finally:
+                    if external_cancel:
+                        owner.cancel('external cancel during reap completion')
+            # Yield in cleanup to prove it is joined before cancellation returns.
+            await asyncio.sleep(0)
+            return 0, b''
+        monkeypatch.setattr(worker, '_command', command)
+        async def invoke():
+            if prior_cancel:
+                # A caller may have caught an earlier cancellation without
+                # clearing its count; do not resurrect that historical request.
+                asyncio.current_task().cancel('previously handled cancellation')
+                try:
+                    await asyncio.sleep(0)
+                except asyncio.CancelledError:
+                    pass
+            return await worker.DockerWorker(IMAGE, timeout_seconds=.01).process(b'[0]')
+        owner = asyncio.create_task(invoke())
+        with pytest.raises(asyncio.CancelledError if external_cancel else worker.WorkerError):
+            await owner
+        assert owner.cancelled() is external_cancel
+        assert owner.cancelling() == int(external_cancel) + int(prior_cancel)
+        assert calls == ['run', 'rm', 'ps']
+        assert not (asyncio.all_tasks() - {asyncio.current_task()})
+    asyncio.run(scenario())
+
+
+def test_child_cancellation_without_owner_request_is_worker_failure(monkeypatch):
+    async def scenario():
+        calls = []
+        async def command(argv, payload=None):
+            calls.append(argv[1])
+            if argv[1] == 'run':
+                raise asyncio.CancelledError
+            return 0, b''
+        monkeypatch.setattr(worker, '_command', command)
+        owner = asyncio.create_task(worker.DockerWorker(IMAGE).process(b'[0]'))
+        with pytest.raises(worker.WorkerError):
+            await owner
+        assert not owner.cancelled()
+        assert owner.cancelling() == 0
+        assert calls == ['run', 'rm', 'ps']
+    asyncio.run(scenario())

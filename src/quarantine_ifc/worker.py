@@ -176,6 +176,8 @@ class DockerWorker:
                 *['--env=' + key + '=' for key in PROXIES], self._image]
         cancelled = None
         failed = False
+        owner = asyncio.current_task()
+        cancellation_requests = owner.cancelling()
         command = asyncio.create_task(_command(argv, payload))
         try:
             async with asyncio.timeout(self._timeout):
@@ -184,7 +186,10 @@ class DockerWorker:
                     raise WorkerError('worker execution failed')
                 value = _output(response)
         except asyncio.CancelledError as exc:
-            cancelled = exc
+            if owner.cancelling() > cancellation_requests:
+                cancelled = exc
+            else:
+                failed = True  # The child cancelled without an owner request.
         except Exception:
             failed = True
         # Cancel once, then shield CLI reaping from repeated caller cancellation.
@@ -195,7 +200,10 @@ class DockerWorker:
             try:
                 await asyncio.shield(command)
             except asyncio.CancelledError as exc:
-                if not command.done():
+                # Child completion does not tell us whether the owner was also
+                # cancelled. asyncio.timeout has already removed its own request;
+                # only new owner requests must propagate beyond this operation.
+                if owner.cancelling() > cancellation_requests:
                     cancelled = exc
             except Exception:
                 failed = True
