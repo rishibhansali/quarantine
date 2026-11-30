@@ -36,8 +36,24 @@ For upcoming container-isolation work, the local Docker daemon was verified as
 29.6.2 with `docker info --format '{{.ServerVersion}}'`. The base image was pulled
 with `docker pull python:3.14-slim`; its immutable reference is
 `python@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604`.
-Docker is not required by the current core test suite. Container build and smoke
-commands will be recorded when the transport implementation is integrated.
+Docker is optional for the ordinary suite (container tests explicitly skip) and
+required for full isolation verification. Use a trusted running Linux-container
+daemon. No API keys, database or provider configuration is required. Initial
+image download needs registry access. Run:
+
+```sh
+docker pull python@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+QUARANTINE_DOCKER_TESTS=1 .venv/bin/python -m pytest
+mkdir -p .local
+docker build --network=none --pull=false --iidfile .local/worker-image-id containers/worker
+.venv-wheel/bin/python examples/bounded_runtime.py --image-id "$(cat .local/worker-image-id)"
+```
+
+Install the freshly built wheel with the earlier commands before its smoke test.
+The container tests build temporary probe images and remove them afterwards.
+The manual demo image remains cached for reuse. Without Docker, run
+`.venv/bin/python examples/bounded_runtime.py` for the explicitly labeled
+in-process test double; this does not verify OS isolation.
 Never install globally. Read this section before searching for interpreters.
 Update it in the same session whenever environment details are rediscovered.
 

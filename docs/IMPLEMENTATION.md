@@ -113,3 +113,13 @@ integrate and connect the actual Docker transport in an end-to-end synthetic
 example. Run real container probes locally and in CI alongside the full suite,
 build and installed-wheel checks. Check timeout/cancellation cleanup, output
 floods, private-reader denial, replay admission and all-input ancestry explicitly.
+
+Both components passed independent review after fixes for present-null recipient
+preflight and two cancellation scheduling cases. Each was integrated with its
+own no-ff merge. The coordinator added real Docker-to-runtime wiring and an
+integration regression (observed failing before wiring, then passing), and CI
+now runs real container tests and the installed-wheel Docker demo. Combined
+feature-branch verification: 468 tests passed with Docker enabled, wheel/sdist
+build and installed-wheel dependency check passed, real demo showed one allowed
+effect and zero processor calls/effects for denied disclosure. Final integration
+review, GitHub CI and MAIN verification remain pending.

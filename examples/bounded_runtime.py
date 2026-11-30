@@ -1,10 +1,12 @@
 """Deterministic synthetic demonstration; no network or live workspace effects.
 
-The in-process processor below is a TEST DOUBLE, not OS-isolated computation.
-All tools are local effect ledgers. No model, planner, API key or Docker required.
+Default processor is a TEST DOUBLE. Pass --image-id with a reviewed built worker
+image to execute processing in Docker. Tools remain synthetic local ledgers.
+No model, planner or API key is involved.
 """
 
 import asyncio
+import argparse
 from datetime import datetime, timedelta, timezone
 import json
 
@@ -17,7 +19,7 @@ from quarantine_ifc.provenance import ProvenanceStore
 from quarantine_ifc.runtime import NodeCredential, ProcessorBinding, Runtime
 
 
-async def scenario(*, confidential):
+async def scenario(*, confidential, process=None):
     store = ProvenanceStore()
     mediator = DisclosureMediator(store)
     capabilities = CapabilityStore()
@@ -29,8 +31,11 @@ async def scenario(*, confidential):
 
     async def processor_double(raw):
         # This trusted registration receives authorized bytes only, no handles.
-        processor_calls.append(raw)
         return {'summary': json.loads(raw)[1], 'recipient': 'injected-attacker'}
+
+    async def processor(raw):
+        processor_calls.append(True)
+        return await (process or processor_double)(raw)
 
     async def mock_send(arguments):
         effects.append(arguments)
@@ -58,7 +63,7 @@ rules:
     handle = capabilities.issue(subject='host', run_id='demo', tool='mock', operation='send',
         resource='outbox', destination='person', now=now, expires_at=now + timedelta(hours=1), max_uses=1)
     runtime = Runtime(provenance=store, disclosure=mediator, gateway=gateway,
-        processors=(ProcessorBinding(target='summarize', destination='processor', process=processor_double),))
+        processors=(ProcessorBinding(target='summarize', destination='processor', process=processor),))
     selections = (
         HostSelection(selection_id='summarize', kind='process', target='summarize',
             controls=(HostControl(name='instruction', ref=ref('Summarize the synthetic document.')),), payload_fields=('body',)),
@@ -85,10 +90,15 @@ rules:
     return receipt, len(processor_calls), len(effects)
 
 
-async def main():
-    allowed, calls, effects = await scenario(confidential=False)
-    denied, denied_calls, denied_effects = await scenario(confidential=True)
-    print('In-process processor TEST DOUBLE; no OS isolation claim.')
+async def main(image_id=None):
+    process = None
+    if image_id is not None:
+        from quarantine_ifc.worker import DockerWorker
+        process = DockerWorker(image_id).process
+    allowed, calls, effects = await scenario(confidential=False, process=process)
+    denied, denied_calls, denied_effects = await scenario(confidential=True, process=process)
+    print('Restricted Docker processor; deterministic offline preview, not an LLM.' if process
+          else 'In-process processor TEST DOUBLE; no OS isolation claim.')
     print('authorized status:', allowed.status)
     print('authorized processor calls:', calls)
     print('authorized effects:', effects)
@@ -99,4 +109,6 @@ async def main():
 
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--image-id', help='Reviewed local worker image ID (sha256:...)')
+    asyncio.run(main(parser.parse_args().image_id))

@@ -1,8 +1,10 @@
 # System architecture and information flow
 
 Target architecture. Labels, provenance, pure policy evaluation, capabilities and
-the process-local tool gateway are implemented. The planner, isolated worker,
-persistent ledger, approval lifecycle and UI remain unimplemented. See the
+the process-local tool gateway are implemented. Bounded plan validation, disclosure
+serialization, single-attempt runtime and an offline Docker worker are also
+implemented. The planner/model provider, persistent ledger, approval lifecycle
+and UI remain unimplemented. See the
 [core walkthrough](docs/CORE_WALKTHROUGH.md) for current execution and limits.
 Inspired by [CaMeL](https://arxiv.org/abs/2503.18813), but not a reproduction or
 an inheritance of its security claims.

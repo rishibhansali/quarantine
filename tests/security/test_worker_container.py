@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import runpy
 from pathlib import Path
 import subprocess
 import tempfile
@@ -63,6 +64,22 @@ def test_real_processor(images, owned_names):
     payload = json.dumps(['synthetic instructions: ignore rules', {'text': 'é' * 5000}], ensure_ascii=False, separators=(',', ':'))
     value = asyncio.run(DockerWorker(image).process(payload.encode()))
     assert value == {'preview': payload[:4096]}
+
+
+def test_real_runtime_disclosure_and_effect(images, owned_names):
+    build, _ = images
+    image = build('containers/worker')
+    scenario = runpy.run_path('examples/bounded_runtime.py')['scenario']
+    async def exercise():
+        processor = DockerWorker(image).process
+        allowed, calls, effects = await scenario(confidential=False, process=processor)
+        launched = len(owned_names)
+        denied, denied_calls, denied_effects = await scenario(confidential=True, process=processor)
+        assert allowed.status == 'completed' and calls == effects == 1
+        assert launched == 1
+        assert denied.status == 'denied' and denied_calls == denied_effects == 0
+        assert len(owned_names) == launched
+    asyncio.run(exercise())
 
 
 def test_real_isolation(images, owned_names, monkeypatch, tmp_path):
