@@ -5,7 +5,9 @@ build-backend = "hatchling.build"
 [project]
 name = "quarantine-ifc"
 version = "0.0.0"
-description = "Planning scaffold for an agent information-flow security framework; no runtime yet"
+description = "Experimental information-flow and capability enforcement primitives for AI agents"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.14"
 authors = [{name = "Rishi Bhansali"}]
 dependencies = ["pydantic==2.14.4", "PyYAML==6.0.4"]

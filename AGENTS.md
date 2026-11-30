@@ -9,7 +9,7 @@ The package is experimental and must not be described as a finished security pro
 
 ## Dev Environment
 
-Verified local interpreter: Python 3.14.0. Bootstrap CI targets Python 3.14.
+Verified local interpreter: Python 3.14.0. Core CI targets Python 3.14.
 The eventual SDK compatibility range must be tested against selected integrations
 before being broadened. No Node environment exists because no dashboard exists yet.
 The global bootstrap template was absent; this file records the actual environment.
@@ -23,8 +23,10 @@ python3 -m venv .venv
 .venv/bin/python -m pytest
 .venv/bin/python -m build --no-isolation
 python3 -m venv .venv-wheel
+.venv-wheel/bin/python -m pip install -r requirements-dev.txt
 .venv-wheel/bin/python -m pip install --force-reinstall --no-deps dist/*.whl
-.venv-wheel/bin/python -c 'import quarantine_ifc; from importlib.metadata import version; assert version("quarantine-ifc") == "0.0.0"'
+.venv-wheel/bin/python -m pip check
+.venv-wheel/bin/python -c 'from quarantine_ifc.provenance import ProvenanceStore; from quarantine_ifc.policy import Policy; from quarantine_ifc.capabilities import CapabilityStore; from importlib.metadata import version; assert version("quarantine-ifc") == "0.0.0"'
 ```
 
 No API keys, environment variables, database, Docker, or external services are

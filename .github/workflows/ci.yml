@@ -7,16 +7,16 @@ on:
 permissions:
   contents: read
 jobs:
-  scaffold:
+  core:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.14'
       - name: Create isolated environment
         run: python -m venv .venv
-      - name: Install locked development dependencies and scaffold
+      - name: Install locked dependencies and package
         run: |
           .venv/bin/python -m pip install -r requirements-dev.txt
           .venv/bin/python -m pip install --no-build-isolation -e .
@@ -27,5 +27,7 @@ jobs:
       - name: Smoke test built wheel
         run: |
           python -m venv .venv-wheel
+          .venv-wheel/bin/python -m pip install -r requirements-dev.txt
           .venv-wheel/bin/python -m pip install --no-deps dist/*.whl
-          .venv-wheel/bin/python -c 'import quarantine_ifc; from importlib.metadata import version; assert version("quarantine-ifc") == "0.0.0"'
+          .venv-wheel/bin/python -m pip check
+          .venv-wheel/bin/python -c 'from quarantine_ifc.provenance import ProvenanceStore; from quarantine_ifc.policy import Policy; from quarantine_ifc.capabilities import CapabilityStore; from importlib.metadata import version; assert version("quarantine-ifc") == "0.0.0"'

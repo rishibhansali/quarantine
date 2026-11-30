@@ -13,6 +13,11 @@ test, and review diffs. CI runs with read-only repository permissions and no
 provider secrets. It builds artifacts but does not deploy or publish them.
 
 Current prerequisites: Python 3.14, Git, package-index access for first install.
+Core runtime dependencies Pydantic and PyYAML are declared in package metadata;
+the verification environment also locks their transitive dependencies. Clean
+wheel verification installs those locked dependencies before importing core APIs,
+and runs `pip check` to detect missing/incompatible requirements. GitHub Actions
+checkout/setup-python are now pinned to verified v6 commit SHAs.
 GitHub CLI authentication is only needed for repository administration. Exact
 commands are in [AGENTS.md](../AGENTS.md). No database, Docker, Node, API keys,
 AWS account, or environment variables are required for bootstrap verification.
