@@ -39,17 +39,21 @@ tenant isolation, and retrieval evaluation. Compare a small local index with
 PostgreSQL/pgvector, then choose based on measured need. Preserve source labels
 on every retrieved chunk and check who may send it to the embedding/model service.
 
-## First walkthrough — files that exist today
+## Bootstrap files and the implemented core
 
 - `pyproject.toml`: names the package, Python requirement and build backend.
 - `requirements-dev.txt`: exact resolved development dependencies, installed only
   in `.venv`. `editables` is explicit because the backend needs it for editable
   installs when automatic build isolation is disabled.
-- `src/quarantine_ifc/__init__.py`: only an explanatory docstring; no security code.
+- `src/quarantine_ifc/__init__.py`: package-level guidance; component APIs live in
+  `labels.py`, `provenance.py`, `capabilities.py`, `policy/` and `gateway.py`.
 - `tests/test_scaffold.py`: proves the installed package can be imported and its
   version discovered. It says nothing about prompt injection resistance.
 - `.github/workflows/ci.yml`: repeats install, test, build, and clean wheel import
   on GitHub. It does not publish packages or spend model API credits.
+
+Continue with the [core walkthrough](CORE_WALKTHROUGH.md), which follows the
+implemented modules, allowed and denied executions, and a confidentiality exercise.
 
 Use the exact commands in [AGENTS.md](../AGENTS.md). No keys or database setup are
 needed yet. Future setup instructions must enumerate all required credentials and

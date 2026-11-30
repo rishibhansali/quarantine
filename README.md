@@ -7,16 +7,18 @@
 Information-flow control · Scoped capabilities · Deterministic authorization
 
 [![CI](https://github.com/rishibhansali/quarantine/actions/workflows/ci.yml/badge.svg)](https://github.com/rishibhansali/quarantine/actions/workflows/ci.yml)
-[![Status: planning](https://img.shields.io/badge/status-planning-blue)](PROJECT_SPEC.md)
+[![Status: experimental core](https://img.shields.io/badge/status-experimental_core-blue)](PROJECT_SPEC.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 [Project specification](PROJECT_SPEC.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Learning guide](docs/LEARNING.md)
 
 </div>
 
-> **Planning-stage project.** Repository setup and an installable empty package
-> scaffold exist. The security runtime, integrations, dashboard and benchmarks
-> are not implemented. Do not use this scaffold to protect an application.
+> **Experimental security core.** Provenance, strict policy evaluation, scoped
+> capabilities and a process-local tool gateway are implemented. A synthetic
+> offline example demonstrates allowed and denied effects. Model isolation,
+> persistence, approval lifecycle, integrations, dashboard and benchmarks remain
+> planned. This is not a production security product.
 
 ## Why Quarantine?
 
@@ -25,9 +27,9 @@ external tool results. A malicious instruction in that data can influence the
 next action. Quarantine aims to enforce explicit permissions outside the model,
 so generated text cannot grant itself authority.
 
-The project is a planned Python developer library inspired by
+The project is a Python developer library under development, inspired by
 [Google DeepMind and collaborators' CaMeL research](https://arxiv.org/abs/2503.18813).
-It will combine provenance tracking with a single enforced tool gateway. It is
+Its core combines provenance tracking with an enforced tool gateway. It is
 not a reproduction of CaMeL, and no published CaMeL result is a Quarantine result.
 
 ## The proposed boundary
@@ -68,10 +70,11 @@ the tool boundary. The first demo will make that decision visible in an audit lo
 | Visibility | OpenTelemetry traces and a small execution/evaluation dashboard |
 | Evidence | Synthetic three-mode evaluations and a separately reported AgentDojo subset |
 
-## Start here
+## Run the core example
 
-This setup verifies packaging only. It does not start an agent or require API keys.
-Use Python 3.14 for the current scaffold; final SDK compatibility is an M1 decision.
+The example runs a real local in-memory adapter with synthetic values. It does
+not call a model or email service and requires no API keys. Use Python 3.14;
+broader SDK compatibility will be tested before adding framework integrations.
 
 ```sh
 git clone https://github.com/rishibhansali/quarantine.git
@@ -81,7 +84,21 @@ python3 -m venv .venv
 .venv/bin/python -m pip install --no-build-isolation -e .
 .venv/bin/python -m pytest
 .venv/bin/python -m build --no-isolation
+.venv/bin/python examples/core_boundary.py
 ```
+
+The example asserts and prints:
+
+```text
+authorized-body completed AUTHORIZED
+injected-recipient denied CAPABILITY_INVALID,CONSTRAINT_FAILED,CONTROL_UNTRUSTED
+authorized effects: 1
+injected-recipient effects: 0
+```
+
+Read the [core walkthrough](docs/CORE_WALKTHROUGH.md) to follow the code. The audit
+sink and call cap in this example are in memory. Human-approval policies pause
+with `require_approval`; there is no approval bypass or implemented resume flow.
 
 See [AGENTS.md](AGENTS.md) for clean wheel-install verification and working rules.
 The provisional package name `quarantine-ifc` has not been reserved or published
@@ -111,8 +128,9 @@ on PyPI. Install this checkout, not an unrelated similarly named package.
 5. **Integration and visibility:** local MCP, traces and a minimal dashboard.
 6. **Evidence and alpha:** full controlled evaluation, AgentDojo subset and release preparation.
 
-Weeks begin after plan review. Python, Pydantic and SQLite form the proposed
-initial core; LangGraph, FastAPI, MCP, React and OpenTelemetry arrive as needed.
+Implementation is authorized and proceeds by dependencies rather than calendar
+weeks. Python and Pydantic support the current core; SQLite, LangGraph, FastAPI,
+MCP, React and OpenTelemetry arrive in later milestones as needed.
 PostgreSQL, Redis, Langfuse, AWS, vector retrieval and Claude Agent SDK integration
 are deferred until there is a demonstrated need and a tested security boundary.
 
@@ -120,12 +138,14 @@ are deferred until there is a demonstrated need and a tested security boundary.
 
 | Evidence | Current status |
 |---|---|
-| Local package smoke test | 1 passed during bootstrap |
-| Source archive and wheel | Built and clean wheel import verified |
-| Security evaluation / performance | **Not run — no security or performance metrics available** |
+| Component and integration tests | Run `python -m pytest` in the project venv; CI executes the full suite |
+| Source archive and wheel | Build and isolated installed-package checks are part of CI |
+| Offline synthetic example | One authorized effect; injected recipient has zero effects |
+| Comparative security evaluation / performance | **Not run — no attack-success-rate or performance metrics available** |
 | Full-project controlled-suite goal | ≥80 distinct adversarial + ≥100 benign cases, not current coverage |
 | Comparison modes | Baseline, prompt guardrails and Quarantine — planned |
 
+Unit and integration test counts are not adversarial benchmark case counts.
 The final report will measure attack success, benign completion, false positives,
 utility loss, policy coverage, latency, cost and audit coverage. Results will link
 to experiment manifests, exact revisions and documented failures. Neither typed

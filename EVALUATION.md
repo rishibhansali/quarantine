@@ -1,7 +1,10 @@
 # Evaluation and benchmarking strategy
 
-**Actual security results: not run.** The initial package smoke test is not an
-attack test, a benign-task test, or evidence of effectiveness.
+**Comparative security benchmarks: not run.** Component and gateway integration
+tests and an offline synthetic allow/deny example now exist. They are not the
+planned three-mode adversarial/benign benchmark and do not establish measured
+model attack resistance. Do not count parametrized unit tests toward the 80/100
+case goal. See [core walkthrough](docs/CORE_WALKTHROUGH.md) for actual behavior.
 
 ## Three configurations
 

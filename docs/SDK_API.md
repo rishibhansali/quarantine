@@ -1,7 +1,36 @@
 # Python SDK and local API design
 
-Proposed interfaces, not executable examples. The scaffold exports no runtime API.
+This document describes the target SDK. The implemented foundation APIs are listed
+below; the remaining signatures are proposed and are not executable examples.
 Distribution name: `quarantine-ifc` (unreserved); import name: `quarantine_ifc`.
+
+## Implemented foundation interfaces
+
+Import `Label` from `quarantine_ifc.labels`; `ProvenanceStore`, `ValueRef` and
+`ProducerIdentity` from `quarantine_ifc.provenance`; `CapabilityStore` and
+`CapabilityScope` from `quarantine_ifc.capabilities`; and `Policy`, `ToolRegistry`,
+`OperationSchema`, `FieldFact`, `PolicyContext` from `quarantine_ifc.policy`.
+These modules are internal experimental contracts, not a stable published API.
+
+Provenance and capability records are strict frozen Python dataclasses. Policy
+messages are strict frozen Pydantic models. Neither kind of typing grants trust.
+Provenance ingestion/derivation and capability issuance are trusted-host APIs,
+not untrusted client endpoints. PolicyContext carries host-resolved facts;
+passing client-supplied authorization booleans directly would defeat enforcement.
+
+Exact signatures, behavior and component test evidence are recorded in
+[provenance report](tasks/provenance-report.md),
+[capability report](tasks/capabilities-report.md), and
+[policy report](tasks/policy-report.md). Persistence, model execution, LangGraph,
+HTTP endpoints and the high-level `Quarantine` class remain unimplemented.
+
+`quarantine_ifc.gateway` now provides `Gateway`, `GatewayRequest`,
+`NamedArgument`, `ExecutionContext`, `AdapterBinding`, `Receipt` and `AuditRecord`.
+Use `await gateway.execute(request, context=context)`; context is host-owned and
+contains the capability handle. The exact current contracts and limits are in the
+[gateway report](tasks/gateway-report.md) and [walkthrough](CORE_WALKTHROUGH.md).
+These names supersede the proposed `ToolRequest`/`ToolReceipt` names for the
+implemented low-level boundary; the high-level SDK signatures below remain plans.
 
 ## Public contracts
 
