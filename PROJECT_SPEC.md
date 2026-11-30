@@ -1,7 +1,9 @@
 # Quarantine — product and software requirements
 
-**Status:** proposed design for Rishi's review, 2026-11-24. Only repository bootstrap
-is implemented. Roadmap weeks begin after approval, not on this document's date.
+**Status:** implementation authorized 2026-11-30. Provenance, policy, capabilities
+and a process-local gateway with a synthetic example are implemented on the core
+feature branch. Remaining sections specify target behavior, not completed features.
+Roadmap weeks are now ordered milestones rather than elapsed-time requirements.
 
 ## 1. Product requirements (PRD)
 
@@ -70,7 +72,8 @@ instead of quietly relaxing the boundary.
 
 ## 2. Software requirements specification (SRS)
 
-“MUST” specifies intended release behavior; it does not describe implemented code.
+“MUST” specifies intended release behavior; it does not imply every requirement
+is implemented. See the [execution ledger](docs/IMPLEMENTATION.md) for evidence.
 
 | ID | Requirement | Verification / milestone |
 |---|---|---|

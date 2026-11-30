@@ -24,6 +24,14 @@ Exact signatures, behavior and component test evidence are recorded in
 [policy report](tasks/policy-report.md). Persistence, model execution, LangGraph,
 HTTP endpoints and the high-level `Quarantine` class remain unimplemented.
 
+`quarantine_ifc.gateway` now provides `Gateway`, `GatewayRequest`,
+`NamedArgument`, `ExecutionContext`, `AdapterBinding`, `Receipt` and `AuditRecord`.
+Use `await gateway.execute(request, context=context)`; context is host-owned and
+contains the capability handle. The exact current contracts and limits are in the
+[gateway report](tasks/gateway-report.md) and [walkthrough](CORE_WALKTHROUGH.md).
+These names supersede the proposed `ToolRequest`/`ToolReceipt` names for the
+implemented low-level boundary; the high-level SDK signatures below remain plans.
+
 ## Public contracts
 
 Strict frozen Pydantic messages use `extra="forbid"` and explicit schema versions.

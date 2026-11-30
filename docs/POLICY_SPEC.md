@@ -1,8 +1,10 @@
 # Policy language v0.1 — proposed specification
 
-Not implemented. YAML is a readable configuration format, not executable code.
-The parser will produce strict immutable Pydantic models; decisions use only
-runtime-supplied facts. A schema-valid request is not necessarily authorized.
+The parser and pure evaluator are implemented with strict immutable Pydantic
+models. YAML is configuration, not executable code. The process-local gateway
+supplies resolved facts and mediates capability consumption. Durable reservations,
+approval lifecycle and recovery remain future work. A schema-valid request is
+not necessarily authorized.
 
 ## Example
 
@@ -84,6 +86,12 @@ Pure policy evaluation has no clocks, network or database reads; its input is an
 immutable `PolicyContext` assembled by the gateway, including a trusted timestamp
 and authorization snapshot. Atomic execution revalidates that snapshot. The
 gateway, not the pure evaluator, manages races and side effects.
+
+Implementation note: the current pure context contains resolved authorization
+booleans rather than a timestamp; the gateway owns the trusted clock and performs
+fresh capability validation/consumption. It always supplies `approval_valid=False`
+until the exact-request approval lifecycle exists. The local call cap is the only
+implemented budget; token, monetary and durable reservations remain M3 work.
 
 ## Decisions and capability/approval contracts
 

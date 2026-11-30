@@ -1,6 +1,9 @@
 # System architecture and information flow
 
-Proposed architecture; no components below are implemented by the scaffold.
+Target architecture. Labels, provenance, pure policy evaluation, capabilities and
+the process-local tool gateway are implemented. The planner, isolated worker,
+persistent ledger, approval lifecycle and UI remain unimplemented. See the
+[core walkthrough](docs/CORE_WALKTHROUGH.md) for current execution and limits.
 Inspired by [CaMeL](https://arxiv.org/abs/2503.18813), but not a reproduction or
 an inheritance of its security claims.
 
