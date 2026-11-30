@@ -33,9 +33,11 @@ python3 -m venv .venv-wheel
 No API keys, environment variables, database, Docker, or external services are
 required for these commands. The initial install needs package-index access.
 For upcoming container-isolation work, the local Docker daemon was verified as
-29.6.2 with `docker info --format '{{.ServerVersion}}'`. The `python:3.14-slim`
-image is not yet present locally; container setup and a pinned image digest remain
-to be established. Docker is not required by the current core test suite.
+29.6.2 with `docker info --format '{{.ServerVersion}}'`. The base image was pulled
+with `docker pull python:3.14-slim`; its immutable reference is
+`python@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604`.
+Docker is not required by the current core test suite. Container build and smoke
+commands will be recorded when the transport implementation is integrated.
 Never install globally. Read this section before searching for interpreters.
 Update it in the same session whenever environment details are rediscovered.
 
