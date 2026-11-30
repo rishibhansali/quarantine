@@ -43,4 +43,11 @@ Runtime internal Python APIs are not an OS sandbox against hostile host Python.
 ## Progress
 
 - Preparation: implementation authorization recorded; batch contracts committed.
-- Batch 1: awaiting worker dispatch and evidence.
+- Provenance: independent spec/quality review passed; integrated with a no-ff merge.
+- Capabilities: independent review passed after two regression-test fixes; integrated.
+- Policy: implementation review passed; integrated while an isolated explicit-deny
+  regression test is added on its worker branch.
+- Combined provenance/capability suite: 109 passed and build passed on the feature
+  branch. This is not MAIN-tree verification or completion of M1.
+- Gateway: next worker owns gateway.py, tests/integration/test_gateway.py,
+  examples/core_boundary.py and docs/tasks/gateway-report.md exclusively.
