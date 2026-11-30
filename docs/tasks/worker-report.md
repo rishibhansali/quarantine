@@ -1,5 +1,71 @@
 # Offline container worker report
 
+## P2 review follow-up: timeout/reaping cancellation race
+
+Fix commit: `586f14935b4cf4ca474c7963ca8412b0fa4316e5` (2026-11-30).
+Only `src/quarantine_ifc/worker.py`, `tests/unit/test_worker.py`, and this report
+changed for the follow-up. Public API and setup requirements are unchanged.
+The original implementation evidence below is historical; these are the latest
+verification results.
+
+The review reproducer was confirmed before editing production code:
+`.venv/bin/python -m pytest tests/unit/test_worker.py -q` reported **2 failed,
+52 passed**. `test_timeout_then_cancellation_at_reap_completion[True]` raised
+`WorkerError` despite a new owner cancellation issued by the command's finalizer.
+The related `test_child_cancellation_without_owner_request_is_worker_failure`
+also failed because a cancelled child incorrectly marked its owner cancelled.
+
+The fix records the owning task's cancellation count before entering the timeout
+and compares new owner requests when catching `CancelledError`, independently of
+the child task's completion status. Exiting `asyncio.timeout` removes that
+timeout's own request; it therefore remains a worker failure when no external
+cancellation arrived. Prior handled cancellation counts do not become new
+cancellation requests. Shielding, single child cancellation, joined pipe/CLI
+reaping and bounded daemon cleanup are retained.
+
+The regression now checks four combinations: with/without a new external request
+at reap completion, and with/without a previously caught cancellation on the
+owner. It asserts owner cancellation status/count, joined `rm`/`ps` cleanup, and
+no leftover tasks. The existing repeated-cancellation, cleanup failure-note,
+cleanup deadline and real subprocess reaping cases still pass. The child-only
+cancellation regression asserts a sanitized worker failure and no owner request.
+
+Exact final commands and results:
+
+```sh
+.venv/bin/python -m pytest tests/unit/test_worker.py -q
+# 56 passed in 0.41s
+QUARANTINE_DOCKER_TESTS=1 .venv/bin/python -m pytest tests/security/test_worker_container.py -q -s
+# 6 passed in 4.79s
+.venv/bin/python -m pytest
+# 399 passed, 6 explicit Docker opt-in skips in 1.44s
+.venv/bin/python -m build --no-isolation
+# sdist and wheel built successfully
+git diff --check
+git diff --cached --check
+# both passed
+```
+
+Real Docker image IDs from this follow-up, in order (all removed by fixture):
+
+| Image | Immutable ID |
+| --- | --- |
+| Production processor | `sha256:0f113a37f272f1a2911ed17832b938d3b76db8406546c6207b5c646f8f6ade4e` |
+| Isolation probe | `sha256:804444b86abd1ebd9be8cc879e615fb087d1488c6eb412aa53398b9b5fb655ed` |
+| Timeout probe | `sha256:7088dc68b52ebd26006ffaee72ab8882b57c4fd41f16bdde2881463c8915de6e` |
+| Cancellation probe | `sha256:9bb11befeb1ec9e073715bb0e23135a30b19a19f2c694023bde628cae9609bd7` |
+| Stdout flood probe | `sha256:b74f213bb540b16dcfae326b7dadd5b2ba895a65474b2d7b51f9eed9cded3ed9` |
+| Stderr flood probe | `sha256:580763a8bae71f9cb3baa3079cd1824cc05e706ff3d7d999db766063a2eb9a50` |
+
+Limitations below remain applicable: cleanup is bounded best effort under a
+trusted daemon/host, and this race regression uses deterministic scheduling with
+a substitute command rather than relying on probabilistic Docker timing. Actual
+Docker timeout/cancellation/overflow cleanup checks were rerun successfully.
+No new dependencies or environment setup were required. Independent re-review,
+integration and MAIN verification remain with the coordinator.
+
+## Original implementation report
+
 Status: implementation and assigned worktree verification passed on 2026-11-30.
 Main-tree verification remains the coordinator's responsibility; this report does
 not claim project-level completion. No push, merge, subagents, global installs,
