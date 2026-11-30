@@ -100,3 +100,24 @@ No new setup, dependencies, API keys, environment variables or services. This
 worktree recreated the already documented local `.venv`, installed
 `requirements-dev.txt`, and installed the project editable using the exact worker
 commands. No global installation or live workspace data was used.
+
+## Review follow-up: isolated explicit-deny precedence regression
+
+Added `test_explicit_deny_overrides_otherwise_authorized_request` in
+`tests/unit/test_policy.py`. It first verifies the request is allowed, then adds
+a matching deny rule and asserts outcome `deny`, reasons exactly
+`("EXPLICIT_DENY",)`, and both matched IDs. The existing multi-reason test remains.
+Only the test file and this report changed; public APIs and setup are unchanged.
+
+The focused command `.venv/bin/python -m pytest tests/unit/test_policy.py -k
+explicit_deny_overrides` passed (1 passed, 80 deselected). A temporary mutation
+replaced the explicit-deny reason insertion with `pass`; the same focused test
+failed at the outcome assertion (`allow` versus `deny`). The original production
+file was restored in a finally block and has no Git diff.
+
+After restoration, `.venv/bin/python -m pytest` passed all 82 tests in 0.31s,
+`.venv/bin/python -m build --no-isolation` built the sdist and wheel, and
+`git diff --check` passed. This follow-up is committed with subject
+`Test explicit deny precedence on an otherwise authorized request`; its SHA is
+reported in the worker completion message. Integration, MAIN verification and
+focused independent re-review remain coordinator responsibilities.
