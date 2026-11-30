@@ -1,5 +1,59 @@
 # Offline container worker report
 
+## P2 follow-up: pending cancellation on entry
+
+Latest fix commit: `b5c877b5a6e04bcf2d1c29a60c0d81a9c4f31a9c` (2026-11-30).
+Only `src/quarantine_ifc/worker.py`, `tests/unit/test_worker.py`, and this report
+changed. The earlier evidence below is historical; latest results follow here.
+
+Before changing implementation, the deterministic reviewer reproducer was added
+as `test_pending_entry_cancellation_propagates_without_launching`.
+`.venv/bin/python -m pytest tests/unit/test_worker.py -q` reported **1 failed,
+56 passed**: an owner calling `cancel()` immediately before awaiting `process()`
+received `WorkerError` instead of `CancelledError`.
+
+`process()` now first performs `await asyncio.sleep(0)`, a public asyncio
+cancellation-delivery checkpoint. This delivers any pending cancellation before
+input validation, name generation, cancellation-count snapshot, or command task
+creation. It requires no private task state. Previously delivered and caught
+cancellations do not re-fire at this checkpoint, so the historical-count and
+child-only distinctions remain intact. The new regression asserts propagated
+message/status, zero Docker commands (including no unnecessary cleanup), and no
+leftover tasks. Existing timeout-first/reap-completion, ordinary timeout,
+historical-count, child-only, repeated-cancellation and cleanup checks all pass.
+
+Exact final verification:
+
+```sh
+.venv/bin/python -m pytest tests/unit/test_worker.py -q
+# 57 passed in 0.38s
+QUARANTINE_DOCKER_TESTS=1 .venv/bin/python -m pytest tests/security/test_worker_container.py -q -s
+# 6 passed in 4.55s
+.venv/bin/python -m pytest
+# 400 passed, 6 explicit Docker opt-in skips in 1.29s
+.venv/bin/python -m build --no-isolation
+# sdist and wheel built successfully
+git diff --check
+git diff --cached --check
+# both passed
+```
+
+Real Docker image IDs (all removed by fixture), in execution order:
+
+| Image | Immutable ID |
+| --- | --- |
+| Production processor | `sha256:3dbb856594587b06d7944b529f361d530e9fb507cbaa74526b3b9da3b383cb0f` |
+| Isolation probe | `sha256:61355438ab1f134fadcee3d264dea71b5fb2838e7208a929aed34252f546da69` |
+| Timeout probe | `sha256:490c3b2d272dc0913bdc8cf518bb77141fa615c1e67068a8e720a25daa03df26` |
+| Cancellation probe | `sha256:d8adcbbee53d2db3aa51f8667a2f17dc4997ecaee89beecc52e2250585718712` |
+| Stdout flood probe | `sha256:6f2cf031af8dfb53b6d0c931bc1c31aa3a10de207e574f9c4c0c3fece031e185` |
+| Stderr flood probe | `sha256:ce49f3eb9dfb4d4f41a3a06c2760d08364e8e59c8132bd249dbc5cccdab06363` |
+
+API/setup/dependencies and bounded best-effort cleanup limitations are unchanged.
+The initial checkpoint deliberately allows cancellation before payload errors
+are raised. No owned resources exist at that point, so cleanup is unnecessary.
+Independent re-review, integration, and MAIN verification remain with coordinator.
+
 ## P2 review follow-up: timeout/reaping cancellation race
 
 Fix commit: `586f14935b4cf4ca474c7963ca8412b0fa4316e5` (2026-11-30).
