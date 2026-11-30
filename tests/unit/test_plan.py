@@ -4,9 +4,10 @@ from dataclasses import FrozenInstanceError
 import pytest
 from pydantic import ValidationError
 
+import quarantine_ifc.plan as plan_module
 from quarantine_ifc.plan import (
     HostControl, HostSelection, HostValue, PlanProposal, PlanError,
-    ValidatedInput, ValidatedNode, ValidatedPlan, validate_plan,
+    ProposalNode, ValidatedInput, ValidatedNode, ValidatedPlan, validate_plan,
 )
 from quarantine_ifc.provenance import ProvenanceStore, ValueRef, ProducerIdentity
 
@@ -202,3 +203,56 @@ def test_nested_duplicate_keys_and_invalid_utf8_scalar():
         PlanProposal.from_json(raw)
     with pytest.raises(PlanError):
         PlanProposal.from_json('\ud800')
+
+
+@pytest.mark.parametrize('field', ['nodes', 'inputs'])
+@pytest.mark.parametrize('constructed', [False, True])
+def test_oversized_lists_reject_before_tuple_copy(monkeypatch, field, constructed):
+    p = proposal()
+    if field == 'nodes':
+        oversized = [p['nodes'][0]] * (plan_module.MAX_NODES + 1)
+        p['nodes'] = oversized
+    else:
+        oversized = p['nodes'][0]['inputs'] * (plan_module.MAX_FIELDS + 1)
+        p['nodes'][0]['inputs'] = oversized
+    if constructed:
+        # Bypass both nested and outer validation, keeping raw list collections.
+        # validate_plan must still enforce the appropriate pre-copy bound.
+        if field == 'inputs':
+            p['nodes'][0] = ProposalNode.model_construct(**p['nodes'][0])
+        p = PlanProposal.model_construct(**p)
+
+    def observe_tuple_copy(value):
+        if value is oversized:
+            pytest.fail('oversized collection reached tuple conversion')
+        return tuple(value)
+
+    store, _, _, selections, values = setup()
+    # Intercept the conversion primitive only in this module. Inputs are exact
+    # built-in lists, so no list subclass or custom iterator bypasses strictness.
+    monkeypatch.setattr(plan_module, 'tuple', observe_tuple_copy, raising=False)
+    with pytest.raises(ValidationError, match='collection size limit exceeded'):
+        PlanProposal.model_validate(p)
+    with pytest.raises(PlanError):
+        validate_plan(p, selections=selections, values=values, store=store, run_id='run')
+
+
+@pytest.mark.parametrize('field', ['nodes', 'inputs'])
+def test_wire_collections_keep_strict_types_and_freeze_at_limit(field):
+    p = proposal(plan_module.MAX_NODES if field == 'nodes' else 1)
+    if field == 'inputs':
+        p['nodes'][0]['inputs'] = [
+            {'name':f'field{i}', 'source':{'kind':'value','id':'v'}}
+            for i in range(plan_module.MAX_FIELDS)]
+    typed = PlanProposal.model_validate(p)
+    collection = typed.nodes if field == 'nodes' else typed.nodes[0].inputs
+    assert type(collection) is tuple
+    assert len(collection) == (plan_module.MAX_NODES if field == 'nodes' else plan_module.MAX_FIELDS)
+    container = p if field == 'nodes' else p['nodes'][0]
+    original = container[field]
+    container[field] = tuple(original)
+    assert PlanProposal.model_validate(p) == typed
+    for invalid in (iter(original), {0:original[0]}, type('ListSubclass',(list,),{})(original)):
+        container[field] = invalid
+        with pytest.raises(ValidationError):
+            PlanProposal.model_validate(p)

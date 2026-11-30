@@ -5,6 +5,7 @@ data. This module does not sandbox malicious host Python or grant capabilities.
 """
 
 from dataclasses import dataclass
+from functools import partial
 from hashlib import sha256
 import json
 import math
@@ -29,9 +30,13 @@ class PlanError(ValueError):
     """Sanitized fail-closed plan or host-registration error."""
 
 
-def _tuple(value):
+def _tuple(value, *, max_length: int):
     if type(value) not in (tuple, list):
         raise PlanError('invalid collection')
+    # Check exact built-in collections before allocating a tuple or validating
+    # their members; Field constraints alone run after this before-validator.
+    if len(value) > max_length:
+        raise PlanError('collection size limit exceeded')
     return tuple(value)
 
 
@@ -54,12 +59,15 @@ class ProposalNode(_Wire):
     id: Identifier
     kind: Kind
     selection_id: Identifier
-    inputs: Annotated[tuple[PlanInput, ...], BeforeValidator(_tuple), Field(max_length=MAX_FIELDS)]
+    inputs: Annotated[tuple[PlanInput, ...],
+                      BeforeValidator(partial(_tuple, max_length=MAX_FIELDS)),
+                      Field(max_length=MAX_FIELDS)]
 
 
 class PlanProposal(_Wire):
     version: Literal['0.1']
-    nodes: Annotated[tuple[ProposalNode, ...], BeforeValidator(_tuple),
+    nodes: Annotated[tuple[ProposalNode, ...],
+                     BeforeValidator(partial(_tuple, max_length=MAX_NODES)),
                      Field(min_length=1, max_length=MAX_NODES)]
 
     @classmethod
