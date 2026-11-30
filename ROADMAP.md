@@ -1,8 +1,9 @@
 # Six-week development and learning roadmap
 
-**Status: proposed; implementation is paused for Rishi's plan review.** Week 0 is
-repository setup only. The six weeks start when implementation is authorized.
-The schedule assumes focused work and can expand for learning or security fixes.
+**Status: implementation authorized on 2026-11-30.** Week 0 is complete.
+The six-week structure now represents ordered milestones, not elapsed-time gates.
+Independent components run in parallel; integration, security tests and concise
+learning reviews remain required. See [execution ledger](docs/IMPLEMENTATION.md).
 
 ## Milestones and acceptance criteria
 
@@ -24,7 +25,7 @@ budget. The calendar never overrides an unmet security gate.
 
 ## Implementation task plan
 
-These tasks specify future work, not permission to execute it now. For each task:
+These tasks are authorized for execution. For each task:
 write its named failing tests, run them to confirm the intended failure, implement
 the minimal contract, rerun focused tests, then the full suite and build before
 integration. Make one meaningful commit per coherent change. Use a short-lived

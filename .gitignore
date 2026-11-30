@@ -15,4 +15,5 @@ node_modules/
 !.env.example
 .DS_Store
 .local/
+.hypothesis/
 results/raw/

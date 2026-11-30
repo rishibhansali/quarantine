@@ -2,9 +2,10 @@
 
 ## Current authorization
 
-Planning and repository bootstrap only. Do not implement the framework until Rishi
-has reviewed the complete plan and explicitly starts implementation. The package
-is an empty installation scaffold, not a security product.
+Rishi authorized implementation on 2026-11-30, including parallel isolated agents,
+local development, remote branches and pull requests. Follow milestone dependencies
+as quickly as verified work allows; the original six weeks are not a waiting period.
+The package is experimental and must not be described as a finished security product.
 
 ## Dev Environment
 
@@ -50,7 +51,8 @@ Rishi wants to learn the implementation. Before each milestone, explain its
 concepts, why the dependencies are needed, and the relevant primary documentation.
 Implement in small reviewable changes. Afterwards walk through the actual files,
 one successful execution and one failure, and the tests. Offer a small exercise
-and pause for the learning review before the next milestone. Do not describe
+and provide a concise learning review at milestone boundaries while continuing
+authorized independent work. Pause if Rishi asks to discuss or practice. Do not describe
 generated code as code Rishi personally wrote. No unexplained infrastructure.
 
 ## Security invariants for future implementation
