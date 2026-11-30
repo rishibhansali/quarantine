@@ -32,6 +32,17 @@ contains the capability handle. The exact current contracts and limits are in th
 These names supersede the proposed `ToolRequest`/`ToolReceipt` names for the
 implemented low-level boundary; the high-level SDK signatures below remain plans.
 
+`quarantine_ifc.plan` provides `PlanProposal.from_json`, `validate_plan`,
+`build_planner_payload` and immutable host selection/value records. Validation
+binds proposals to host-owned references; it does not execute a plan or make
+model outputs trusted. See the [plan report](tasks/plan-report.md).
+
+`quarantine_ifc.disclosure.DisclosureMediator` authorizes a tuple of references
+for a destination and run, then serializes it with a single-use permit. Every
+value must permit that reader; integrity does not grant disclosure permission.
+See the [disclosure report](tasks/disclosure-report.md). Integration with worker
+transport and the gateway remains future work.
+
 ## Public contracts
 
 Strict frozen Pydantic messages use `extra="forbid"` and explicit schema versions.
