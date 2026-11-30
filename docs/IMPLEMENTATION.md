@@ -79,3 +79,11 @@ persistence claim follows from these component tests.
 Both tasks branch from the same committed preparation state. No isolated worker
 or model provider is claimed until the following runtime/IPC task is implemented
 and verified. Paid model calls remain outside these no-key deterministic tests.
+
+Both components passed independent review and were integrated with separate
+no-ff merges. Review caught a pre-copy collection bound in plan validation;
+the fix and four mutation-verified regressions passed independent re-review.
+Combined feature-branch verification: 343 tests passed, wheel/sdist built,
+installed-wheel dependency check passed, and the core example retained one
+authorized effect and zero injected-recipient effects. MAIN verification remains
+pending. These are component checks, not model attack-success measurements.

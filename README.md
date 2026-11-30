@@ -15,7 +15,8 @@ Information-flow control · Scoped capabilities · Deterministic authorization
 </div>
 
 > **Experimental security core.** Provenance, strict policy evaluation, scoped
-> capabilities and a process-local tool gateway are implemented. A synthetic
+> capabilities, a process-local tool gateway, bounded plan validation and
+> reader-authorized disclosure serialization are implemented. A synthetic
 > offline example demonstrates allowed and denied effects. Model isolation,
 > persistence, approval lifecycle, integrations, dashboard and benchmarks remain
 > planned. This is not a production security product.
