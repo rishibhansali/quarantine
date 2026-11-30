@@ -65,6 +65,19 @@ def test_malicious_yaml(text):
         Policy.from_yaml(text, registry=registry())
 
 
+def test_explicit_deny_overrides_otherwise_authorized_request():
+    import yaml
+    data = yaml.safe_load(YAML)
+    request = context()
+    assert Policy.from_yaml(YAML, registry=registry()).evaluate(request).outcome == "allow"
+    data["rules"].append(dict(data["rules"][0], id="denied", effect="deny"))
+    policy = Policy.from_yaml(yaml.safe_dump(json.loads(json.dumps(data))), registry=registry())
+    decision = policy.evaluate(request)
+    assert decision.outcome == "deny"
+    assert decision.reason_codes == ("EXPLICIT_DENY",)
+    assert decision.matched_rule_ids == ("denied", "send")
+
+
 def test_intersection_deny_precedence_and_order():
     import yaml
     data = yaml.safe_load(YAML)
