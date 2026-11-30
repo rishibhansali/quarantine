@@ -223,6 +223,14 @@ lock covers only a bounded set update and never spans an await or tool call.
                 context = contexts[node.id]
                 control_values = {c.name: self._store.resolve(c.ref, run_id=run_id).value
                                   for c in selection.controls}
+                # Match Gateway's resolved identifier constraints. An absent
+                # recipient permits destination=None; a present null does not.
+                for name in ('resource_id', 'recipient'):
+                    if name == 'recipient' and name not in control_values:
+                        continue
+                    value = control_values[name]
+                    if type(value) is not str or not value.strip() or len(value) > 4096:
+                        raise ValueError()
                 scope = CapabilityScope(context.subject, run_id, selection.tool, selection.operation,
                     control_values['resource_id'], control_values.get('recipient'))
                 self._gateway._capabilities.validate(context.capability_handle,

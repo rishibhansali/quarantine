@@ -270,3 +270,40 @@ def test_offline_bounded_runtime_example():
     assert 'authorized effects: 1' in result.stdout
     assert 'denied disclosure processor calls: 0' in result.stdout
     assert 'denied disclosure effects: 0' in result.stdout
+
+
+@pytest.mark.parametrize('field', ['recipient', 'resource_id'])
+@pytest.mark.parametrize('value', [None, True, 7, 1.5, [], {}, '', ' \t', 'x' * 4097],
+    ids=['null', 'bool', 'int', 'float', 'list', 'object', 'empty', 'whitespace', 'oversized'])
+def test_invalid_later_tool_control_prevents_prefix_effect(api, field, value):
+    w = World(api)
+    send = w.selections[2]
+    bad = replace(send, selection_id='bad-choice', controls=tuple(
+        replace(control, ref=w.ref(value)) if control.name == field else control
+        for control in send.controls))
+    w.selections = (send, bad)
+    w.values = (HostValue(selection_id='body', ref=w.ref('synthetic body')),)
+    w.proposal = {'version': '0.1', 'nodes': [
+        node('send', 'request_effect', 'send-choice', ('body', 'value', 'body')),
+        node('bad', 'request_effect', 'bad-choice', ('body', 'value', 'body'))]}
+    # Null recipient has a valid matching destination=None grant: the scope
+    # alone cannot distinguish absent recipient from a present JSON null.
+    handle = w.caps.issue(subject='host', run_id='run', tool='mock', operation='send',
+        resource='outbox', destination=None if field == 'recipient' and value is None else 'person',
+        now=w.now, expires_at=w.now + timedelta(hours=1), max_uses=1)
+    w.credentials = (w.credentials[1], api.NodeCredential(node_id='bad', context=ExecutionContext(
+        run_id='run', subject='host', capability_handle=handle)))
+    with pytest.raises(api.RuntimeExecutionError, match='^PREFLIGHT_FAILED$'):
+        asyncio.run(w.run())
+    assert not w.effects and not w.reads and not w.prompts
+
+
+def test_absent_recipient_with_none_destination_is_valid(api):
+    w = World(api)
+    w.selections = (w.selections[0],)
+    w.proposal = {'version': '0.1', 'nodes': [node('read', 'read', 'read-choice')]}
+    w.credentials = (w.credentials[0],)
+    result = asyncio.run(w.run())
+    assert result.status == 'completed'
+    assert w.reads == [{'resource_id': 'doc'}]
+    assert not w.effects and not w.prompts
