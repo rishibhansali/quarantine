@@ -1,8 +1,8 @@
 # Quarantine — product and software requirements
 
 **Status:** implementation authorized 2026-11-30. Provenance, policy, capabilities
-and a process-local gateway with a synthetic example are implemented on the core
-feature branch. Remaining sections specify target behavior, not completed features.
+and a process-local gateway with a synthetic example are implemented. Remaining
+sections specify target behavior, not completed features.
 Roadmap weeks are now ordered milestones rather than elapsed-time requirements.
 
 ## 1. Product requirements (PRD)

@@ -51,3 +51,17 @@ Runtime internal Python APIs are not an OS sandbox against hostile host Python.
   branch. This is not MAIN-tree verification or completion of M1.
 - Gateway: next worker owns gateway.py, tests/integration/test_gateway.py,
   examples/core_boundary.py and docs/tasks/gateway-report.md exclusively.
+
+## Core integration review
+
+All four implementations received independent spec/quality review. Provenance
+passed without findings. Capability and policy test-quality findings were fixed
+and independently re-reviewed. Gateway passed; externally scheduled overlap and
+cancellation checks were then added as permanent tests. Separate no-ff merges
+preserve the component rollback path.
+
+The core walkthrough and CI now run an actual installed-wheel synthetic example,
+with one authorized effect and zero injected-recipient effects. Full branch
+review, GitHub CI, PR merge and MAIN verification are the remaining release gates
+for this batch. No model/security benchmark, durable approval or persistence
+claim follows from these component tests.
