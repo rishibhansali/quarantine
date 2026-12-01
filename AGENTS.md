@@ -10,6 +10,10 @@ The package is experimental and must not be described as a finished security pro
 ## Dev Environment
 
 Verified local interpreter: Python 3.14.0. Core CI targets Python 3.14.
+The project interpreter includes SQLite 3.50.4, verified with
+`.venv/bin/python -c 'import sqlite3; print(sqlite3.sqlite_version)'`.
+Use the standard-library sqlite3 module; no database server or new dependency
+is required for the durable-state foundation.
 The eventual SDK compatibility range must be tested against selected integrations
 before being broadened. No Node environment exists because no dashboard exists yet.
 The global bootstrap template was absent; this file records the actual environment.
