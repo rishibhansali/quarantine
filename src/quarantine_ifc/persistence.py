@@ -179,7 +179,10 @@ class SQLiteState:
         return identity, catalog
 
     def transaction(self) -> "_TransactionContext":
-        """Create a context that must be entered and finalized on one thread.
+        """Create a context yielding a host-only ``StateTransaction``.
+
+        Enter and finalize it on one thread. Returned records remain tentative
+        until context exit commits; never perform effects or await inside it.
 
         A rejected cross-thread exit poisons the transaction but leaves this
         context usable for owner-thread exit, which rolls back and releases the
@@ -188,7 +191,7 @@ class SQLiteState:
         return _TransactionContext(self)
 
     @contextmanager
-    def _transaction(self) -> Iterator["_Transaction"]:
+    def _transaction(self) -> Iterator["StateTransaction"]:
         if not self._lock.acquire(timeout=1):
             raise PersistenceError("state busy")
         tx = None
@@ -199,7 +202,7 @@ class SQLiteState:
             try:
                 db.execute("BEGIN IMMEDIATE")
                 identity, catalog = self._verify()
-                tx = _Transaction(self, identity, catalog)
+                tx = StateTransaction(self, identity, catalog)
                 self._active = tx
                 yield tx
                 if tx._failed:
@@ -271,7 +274,7 @@ class _TransactionContext:
         self._started = False
         self._finished = False
 
-    def __enter__(self) -> "_Transaction":
+    def __enter__(self) -> "StateTransaction":
         if self._started:
             raise PersistenceError("transaction unavailable")
         self._started = True
@@ -291,19 +294,38 @@ class _TransactionContext:
             self._finished = True
 
 
-class _Transaction:
-    """An authenticated snapshot held under SQLite's write lock until exit."""
+class StateTransaction:
+    """Host-only authenticated snapshot held under SQLite's lock until exit.
+
+    Obtain instances only through ``SQLiteState.transaction()``; do not call
+    this constructor. Domain operations must invalidate on failure before
+    re-raising, so catching their error cannot commit earlier domain writes.
+    """
 
     def __init__(self, state: SQLiteState, identity: bytes, catalog: dict):
         self._state = state
         self._identity = identity
         self._catalog = catalog
-        self._thread = threading.get_ident()
+        self._thread = threading.current_thread()
         self._ended = False
         self._failed = False
 
+    def invalidate(self) -> None:
+        """Irreversibly fail this transaction without rolling back or unlocking.
+
+        Owner calls are idempotent even after a storage failure. Foreign-thread
+        calls poison and reject; only the owner may finalize the context. Normal
+        owner exit rolls back and raises ``PersistenceError``. Ended instances
+        reject without affecting any later transaction.
+        """
+        if self._ended:
+            raise PersistenceError("transaction unavailable")
+        self._failed = True
+        if threading.current_thread() is not self._thread:
+            raise PersistenceError("transaction owner required")
+
     def _check(self, namespace: str, record_id: str) -> None:
-        if self._ended or self._failed or threading.get_ident() != self._thread:
+        if self._ended or self._failed or threading.current_thread() is not self._thread:
             raise PersistenceError("transaction unavailable")
         validate_identifier(namespace)
         validate_identifier(record_id)
