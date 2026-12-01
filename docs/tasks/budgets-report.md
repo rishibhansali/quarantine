@@ -1,5 +1,71 @@
 # Budget reservations implementation report
 
+## F1 independent-review correction
+
+Implemented in `2da090547a6a917efccec106149130bacf45409a`; author and
+committer were verified as Rishi Bhansali
+<169895547+rishibhansali@users.noreply.github.com>, without coauthor trailers.
+This section supersedes the initial verification totals below.
+
+The review correctly identified an authenticated domain inconsistency: a
+reservation whose token/cost amount was lowered could start when its run hold
+had no other steps, although later settlement would leave an impossible
+zero-step, nonzero-unit residual. This was a validation gap, not demonstrated
+overspending or an expansion to a hostile-key threat model.
+
+Before any reserved/in_flight row transition, the store now subtracts that
+reservation from the run hold and validates the residual using the same
+zero-step aggregate invariant as BudgetRecord. Checked subtraction still
+rejects any component exceeding the hold. The invariant is shared in a helper;
+no historical scan, persistence API, public signature, or record format changed.
+
+Changed only the four assigned paths: `src/quarantine_ifc/budgets.py`,
+`tests/integration/test_budget.py`, `tests/security/test_budget_integrity.py`,
+and this report. Initial status was clean and status after the fix commit was
+clean. The final report commit/status are returned in worker_done.
+
+Regression command before the fix:
+
+```sh
+.venv/bin/python -m pytest tests/security/test_budget_integrity.py::test_active_transition_rejects_impossible_residual_and_poisons tests/integration/test_budget.py::test_active_transitions_allow_legitimate_multi_reservation_residuals -q
+```
+
+Observed **3 failed, 21 passed in 0.25s**: start failed to raise BudgetError for
+each of input_tokens, output_tokens and cost_micro_usd. Release and settlement
+already rejected this malformed residual later in their updates.
+
+After the fix:
+
+```sh
+.venv/bin/python -m pytest tests/integration/test_budget.py tests/security/test_budget_integrity.py -q
+.venv/bin/python -m pytest
+.venv/bin/python -m build --no-isolation
+git diff --check
+git diff --cached --check
+```
+
+Observed **110 focused tests passed in 0.56s**; **715 full-suite tests passed,
+7 skipped in 12.18s** (722 collected); source archive and wheel build succeeded;
+both whitespace checks exited 0. The seven skips remain the explicit optional
+Docker checks. The real-file restart/process-crash tests passed in both focused
+and full runs.
+
+The nine malformed-residual cases cover all three transitions and all token/cost
+dimensions, catch BudgetError inside a transaction after a prior write, verify
+transaction poisoning and rollback, and compare exact persisted payloads and
+versions before/after. Fifteen valid multi-reservation cases exercise all three
+transitions with step-only, individual token/cost, and mixed residuals; the
+remaining reservation can still start and settle fully.
+
+Existing local `.venv` was reused; no setup changes, new dependencies, services,
+environment variables, or scope deviations. The inherited private directory,
+database/key, trusted bounds/clock, and plaintext/snapshot-replay limitations
+listed below remain unchanged. No persistence edits/merges, subagents, pushes,
+or PRs were performed. Independent re-review and integration with the approved
+persistence fix, followed by MAIN verification, remain coordinator work.
+
+## Initial implementation report
+
 Status: implemented and locally verified in the assigned isolated worktree.
 Implementation/test commit: `1a178b651b08155a8f4e9a8148c4a2ee22219065`.
 The report is a separate documentation commit so it can name the implementation
