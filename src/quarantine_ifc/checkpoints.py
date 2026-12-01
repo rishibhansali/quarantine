@@ -12,6 +12,7 @@ The host owns key generation, loading and persistence; no key is written here.
 
 import hmac
 import json
+import math
 
 from .labels import Label, validate_identifier
 from .provenance import MAX_JSON_BYTES, MAX_JSON_DEPTH, ProvenanceStore, _Record, _json_bytes
@@ -53,33 +54,46 @@ def _pairs(pairs: list) -> dict:
 
 
 def _parse(raw: bytes, *, depth_limit: int) -> object:
-    # Lexical scan bounds nesting BEFORE json.loads recursively builds objects.
-    # Quotes/escapes are tracked so brackets inside strings do not count.
+    # Preflight tokens and nesting BEFORE json.loads recursively builds objects.
+    # scanstring decodes just one string, not a container or a recursive tree.
+    text = raw.decode("utf-8")
     depth = 0
-    quoted = escaped = False
-    for byte in raw:
-        if quoted:
-            if escaped:
-                escaped = False
-            elif byte == 92:
-                escaped = True
-            elif byte == 34:
-                quoted = False
-        elif byte == 34:
-            quoted = True
-        elif byte in (91, 123):
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == '"':
+            string, index = json.decoder.scanstring(text, index + 1, True)
+            if len(string) > MAX_JSON_BYTES or len(string.encode("utf-8")) > MAX_JSON_BYTES:
+                _reject()
+            continue
+        if char in "[{":
             depth += 1
             if depth > depth_limit:
                 _reject()
-        elif byte in (93, 125):
+        elif char in "]}":
             depth -= 1
             if depth < 0:
                 _reject()
-    if depth or quoted:
+        elif char not in " \t\r\n:,":
+            start = index
+            while index < len(text) and text[index] not in ' \t\r\n:,[]{}"':
+                index += 1
+                if index - start > MAX_JSON_BYTES:
+                    _reject()
+            token = text[start:index]
+            if token not in ("true", "false", "null"):
+                if any(marker in token for marker in (".", "e", "E")):
+                    if not math.isfinite(float(token)):
+                        _reject()
+                else:
+                    int(token)  # also rejects nonstandard NaN/Infinity tokens
+            continue
+        index += 1
+    if depth:
         _reject()
     def invalid_constant(_value):
         _reject()
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
+    return json.loads(text, object_pairs_hook=_pairs,
                       parse_constant=invalid_constant)
 
 

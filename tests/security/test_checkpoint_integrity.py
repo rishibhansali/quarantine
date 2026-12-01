@@ -260,3 +260,13 @@ def test_total_wire_limit_includes_framing():
     codec.load(boundary, **META)
     with pytest.raises(CheckpointError):
         codec.load(signed(raw + b" "), **META)
+
+
+@pytest.mark.parametrize("raw", [b'{"value":"\\ud800"}', b'{"value":1e999}',
+                                  b'{"value":NaN}', b"[" * 20 + b"]" * 20])
+def test_invalid_tokens_and_depth_rejected_before_recursive_parse(monkeypatch, raw):
+    def forbidden(*args, **kwargs):
+        pytest.fail("recursive parse reached before token/depth validation")
+    monkeypatch.setattr(json, "loads", forbidden)
+    with pytest.raises(CheckpointError):
+        CheckpointCodec(key=KEY).load(signed(raw), **META)
