@@ -18,12 +18,15 @@ Information-flow control · Scoped capabilities · Deterministic authorization
 > capabilities, a process-local tool gateway, bounded plan validation and
 > reader-authorized disclosure serialization are implemented. A bounded runtime
 > connects these boundaries to an offline Docker processor with real isolation
-> probes. Live model integration, persistence, approval lifecycle, framework
+> probes. Authenticated SQLite records and provenance checkpoints support
+> state-only restart. Live model integration, durable effect recovery, approval lifecycle, framework
 > integrations, dashboard and benchmarks remain
 > planned. This is not a production security product.
 
 See the [runtime walkthrough](docs/RUNTIME_WALKTHROUGH.md) for setup, actual
 container execution, a disclosure denial, and the limits of this demonstration.
+The [state walkthrough](docs/STATE_WALKTHROUGH.md) covers restart, transactions,
+key handling and tamper rejection.
 
 ## Why Quarantine?
 

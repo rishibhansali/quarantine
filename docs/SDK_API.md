@@ -21,7 +21,7 @@ passing client-supplied authorization booleans directly would defeat enforcement
 Exact signatures, behavior and component test evidence are recorded in
 [provenance report](tasks/provenance-report.md),
 [capability report](tasks/capabilities-report.md), and
-[policy report](tasks/policy-report.md). Persistence, model execution, LangGraph,
+[policy report](tasks/policy-report.md). Durable effect recovery, live model execution, LangGraph,
 HTTP endpoints and the high-level `Quarantine` class remain unimplemented.
 
 `quarantine_ifc.gateway` now provides `Gateway`, `GatewayRequest`,
@@ -52,6 +52,14 @@ container execution. The [runtime report](tasks/runtime-report.md) and
 the [walkthrough](RUNTIME_WALKTHROUGH.md) demonstrates both together. Runtime
 preflight currently reads private gateway fields; registrations are trusted and
 must remain immutable during execution. No durable replay/resume guarantee exists.
+
+`quarantine_ifc.persistence.SQLiteState` provides synchronous transactions over
+authenticated versioned byte records; `quarantine_ifc.checkpoints.CheckpointCodec`
+authenticates bounded snapshots of one run's provenance. See the
+[state walkthrough](STATE_WALKTHROUGH.md), [storage report](tasks/persistence-report.md)
+and [checkpoint report](tasks/checkpoints-report.md). These are trusted-host
+interfaces, not untrusted restore endpoints. Runtime/effect resumption is not
+implemented; approvals, capabilities and budgets are not restored by this codec.
 
 ## Public contracts
 

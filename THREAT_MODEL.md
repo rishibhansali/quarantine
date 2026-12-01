@@ -9,6 +9,13 @@ trusted; immutable image IDs do not establish image safety. Container cleanup is
 bounded best effort, and replay admission is process-local. No live model-security
 claim follows from these tests.
 
+Authenticated SQLite records and provenance checkpoints now detect modified
+payloads, row deletion and mismatched expected checkpoint sequence in their
+scoped tests. They store plaintext and rely on host-protected keys/private files.
+Complete valid database rollback is not detected without an external anchor.
+See the [state walkthrough](docs/STATE_WALKTHROUGH.md); provenance restoration
+does not resume effects or restore approvals/capabilities/budgets.
+
 ## Assets, adversary, assumptions
 
 Protect confidential synthetic records, approved destinations, tool credentials,

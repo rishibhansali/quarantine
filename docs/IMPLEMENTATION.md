@@ -154,3 +154,12 @@ rows looking like new authority, complete-database rollback limits, wrong expect
 checkpoint sequence, and correctly authenticated but structurally invalid lineage.
 The tasks assign explicit tests for each. No new dependency/server, live data or
 paid model invocation is needed.
+
+Both foundation components passed independent review; persistence lifecycle
+findings were fixed and re-reviewed. Separate no-ff merges preserve rollback.
+The coordinator added an integrated real-file example with a fresh interpreter,
+verified stale checkpoint and database tamper rejection, and added its
+installed-wheel run to CI. Combined feature-branch evidence: 603 tests passed
+with Docker enabled, build and installed-wheel pip check passed, and the actual
+installed-package restart demo passed. Final integration review, CI and MAIN
+verification remain pending. Full M3 approval/budget/effect recovery remains future work.

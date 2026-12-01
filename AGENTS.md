@@ -14,6 +14,15 @@ The project interpreter includes SQLite 3.50.4, verified with
 `.venv/bin/python -c 'import sqlite3; print(sqlite3.sqlite_version)'`.
 Use the standard-library sqlite3 module; no database server or new dependency
 is required for the durable-state foundation.
+The state-only restart smoke is `.venv-wheel/bin/python examples/durable_checkpoint.py`
+after building/installing the wheel below. It creates disposable owner-private
+files and synthetic keys automatically; no manual key or environment setup is
+needed for the demo. Applications using SQLiteState must provide an existing
+owner-only directory (0700), a database path, and a protected 32-byte state key
+kept outside the database. CheckpointCodec needs a protected 32-byte key and
+trusted expected run/checkpoint/sequence metadata. Retain keys for reopening;
+never silently create new state or keys when reopening fails. Database files
+are 0600 plaintext, not encrypted. No server is required.
 The eventual SDK compatibility range must be tested against selected integrations
 before being broadened. No Node environment exists because no dashboard exists yet.
 The global bootstrap template was absent; this file records the actual environment.
