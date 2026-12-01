@@ -190,3 +190,18 @@ file and report; the coordinator owns shared documentation and integration.
 Approval/budget file assignments will be recorded before their dispatch.
 Gateway approval acceptance, durable capabilities, effect ledger and resume
 remain a later integration gate; standalone domain records do not enable them.
+
+Transaction invalidation and budgets now have separate no-ff integration merges.
+Independent review found and resolved the invalidation/finalization race and
+budget residual-hold coherence gap. Both corrections passed independent re-review.
+Combined feature-branch verification passed 739 tests with Docker enabled,
+wheel/sdist build and installed-wheel pip check. A real-file installed-wheel
+smoke confirmed retained in-flight holds after reopen, caught-denial rollback of
+prior writes, and partial usage settlement with nonrefundable steps. This is
+feature-branch evidence; final PR CI and MAIN acceptance remain pending.
+Completed prerequisite/budget worker and reviewer worktrees were removed.
+
+Approval implementation is in progress under [its task](tasks/approvals.md).
+That worker exclusively owns approvals.py, test_approval.py,
+test_approval_integrity.py and approvals-report.md in their specified directories.
+Cross-domain approval/budget tests and shared learning/API docs follow integration.
