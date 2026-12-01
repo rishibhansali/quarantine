@@ -205,3 +205,15 @@ Approval implementation is in progress under [its task](tasks/approvals.md).
 That worker exclusively owns approvals.py, test_approval.py,
 test_approval_integrity.py and approvals-report.md in their specified directories.
 Cross-domain approval/budget tests and shared learning/API docs follow integration.
+
+Approval review passed with no actionable findings and its component was merged
+separately. Four new cross-domain tests verify successful joint commit, rollback
+for caught denials in both orders, and crash-before-commit recovery in a fresh
+process. Replacing invalidate with a no-op only in a temporary interpreter caused
+both caught-denial tests to fail, confirming the tests detect lost rollback.
+Combined verification passed 848 Docker-enabled tests, wheel/sdist build,
+installed-wheel pip check and all four cross-domain tests from that wheel.
+The installed-wheel checkpoint restart/tamper demo also passed. CI now exercises
+the installed-wheel cross-domain tests. Final integration review, PR CI and MAIN
+verification remain outstanding. See the authorization walkthrough for learning
+notes, setup requirements and the deliberately deferred gateway/effect work.

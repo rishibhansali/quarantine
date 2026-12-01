@@ -4,8 +4,9 @@ Target architecture. Labels, provenance, pure policy evaluation, capabilities an
 the process-local tool gateway are implemented. Bounded plan validation, disclosure
 serialization, single-attempt runtime and an offline Docker worker are also
 implemented. Authenticated SQLite records and provenance checkpoints now support
-state-only restart. The planner/model provider, durable effect ledger, approval lifecycle
-and UI remain unimplemented. See the
+state-only restart. Persistent approval lifecycle and budget reservations now
+share caller-owned transactions; gateway integration remains pending. The
+planner/model provider, durable effect ledger and UI remain unimplemented. See the
 [core walkthrough](docs/CORE_WALKTHROUGH.md) for current execution and limits.
 Inspired by [CaMeL](https://arxiv.org/abs/2503.18813), but not a reproduction or
 an inheritance of its security claims.

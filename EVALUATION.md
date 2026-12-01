@@ -1,5 +1,12 @@
 # Evaluation and benchmarking strategy
 
+The persistent authorization feature branch passed 848 tests with Docker enabled,
+including four approval/budget atomicity tests. Disabling transaction invalidation
+in memory made both caught-denial rollback tests fail as expected; production
+files were unchanged. These checks establish exercised implementation behavior,
+not comparative model-security metrics. Final MAIN acceptance is recorded in the
+[implementation ledger](docs/IMPLEMENTATION.md).
+
 The runtime/container integration branch passed 468 tests with Docker enabled,
 including seven real container checks. See the [walkthrough](docs/RUNTIME_WALKTHROUGH.md)
 and component reports for scope. These are implementation checks, not the planned

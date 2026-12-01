@@ -6,6 +6,32 @@ Distribution name: `quarantine-ifc` (unreserved); import name: `quarantine_ifc`.
 
 ## Implemented foundation interfaces
 
+`quarantine_ifc.persistence.StateTransaction` is yielded by
+`SQLiteState.transaction()`. Its `invalidate()` permanently prevents commit
+while active, even if a caller catches the original domain error. Owner
+finalization and invalidation are synchronized; invalidation attempted after
+finalization starts rejects without cancelling commit. Never await or perform
+effects inside these synchronous transactions.
+
+`quarantine_ifc.approvals` provides `ApprovalStore`, `ApprovalBinding`,
+`ApprovalRecord`, `ApprovalPreview` and `ApprovalError`. Its create/preview/
+decide/consume methods receive the caller's transaction and use exact bindings,
+reader-authorized previews, expiry and single-use persistent state. See the
+[approval report](tasks/approvals-report.md) for signatures and bounds.
+
+`quarantine_ifc.budgets` provides `BudgetStore`, `BudgetAmount`, `BudgetLimits`,
+`BudgetRecord`, `ReservationRecord` and `BudgetError`. Create/get/reserve/start/
+release/settle also receive a caller-owned transaction. Limits are explicit;
+quantities use integers, with money in micro-USD. Started reservations remain
+held until known usage is settled; they cannot be released. See the
+[budget report](tasks/budgets-report.md) and
+[shared-transaction walkthrough](AUTHORIZATION_WALKTHROUGH.md).
+
+These are standalone domain stores: the gateway still supplies
+`approval_valid=False` and uses its process-local call cap. They do not restore
+capabilities, enforce provider billing, resume effects or implement a human UI.
+All returned results are tentative until transaction commit succeeds.
+
 Import `Label` from `quarantine_ifc.labels`; `ProvenanceStore`, `ValueRef` and
 `ProducerIdentity` from `quarantine_ifc.provenance`; `CapabilityStore` and
 `CapabilityScope` from `quarantine_ifc.capabilities`; and `Policy`, `ToolRegistry`,

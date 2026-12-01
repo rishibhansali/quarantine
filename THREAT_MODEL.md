@@ -14,7 +14,12 @@ payloads, row deletion and mismatched expected checkpoint sequence in their
 scoped tests. They store plaintext and rely on host-protected keys/private files.
 Complete valid database rollback is not detected without an external anchor.
 See the [state walkthrough](docs/STATE_WALKTHROUGH.md); provenance restoration
-does not resume effects or restore approvals/capabilities/budgets.
+does not resume effects or restore capabilities. Separate persistent approval
+and budget stores now retain their domain state and can share a transaction.
+They rely on host-authenticated actors, fresh host bindings, restored provenance,
+a trusted clock and known worst-case budget ceilings. Their atomicity covers
+SQLite records, not external effects. See the
+[authorization walkthrough](docs/AUTHORIZATION_WALKTHROUGH.md).
 
 ## Assets, adversary, assumptions
 
