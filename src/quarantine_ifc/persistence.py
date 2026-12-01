@@ -178,8 +178,17 @@ class SQLiteState:
             raise PersistenceError("state authentication failed")
         return identity, catalog
 
+    def transaction(self) -> "_TransactionContext":
+        """Create a context that must be entered and finalized on one thread.
+
+        A rejected cross-thread exit poisons the transaction but leaves this
+        context usable for owner-thread exit, which rolls back and releases the
+        lock. The owner must still finalize it; thread abandonment is unsupported.
+        """
+        return _TransactionContext(self)
+
     @contextmanager
-    def transaction(self) -> Iterator["_Transaction"]:
+    def _transaction(self) -> Iterator["_Transaction"]:
         if not self._lock.acquire(timeout=1):
             raise PersistenceError("state busy")
         tx = None
@@ -234,13 +243,52 @@ class SQLiteState:
             self._lock.release()
 
     def __enter__(self) -> "SQLiteState":
-        with self._lock:
+        if not self._lock.acquire(timeout=1):
+            raise PersistenceError("state busy")
+        try:
             if self._connection is None:
                 raise PersistenceError("state unavailable")
             return self
+        finally:
+            self._lock.release()
 
     def __exit__(self, *exc: object) -> None:
         self.close()
+
+
+class _TransactionContext:
+    """Check ownership before resuming the private transaction generator.
+
+    Raising inside that generator on a foreign thread would close it and run
+    its finally block, losing the owner's rollback/release path. This explicit
+    outer lifecycle rejects misuse without advancing or closing the generator.
+    """
+
+    def __init__(self, state: SQLiteState):
+        self._context = state._transaction()
+        self._owner = None
+        self._tx = None
+        self._started = False
+        self._finished = False
+
+    def __enter__(self) -> "_Transaction":
+        if self._started:
+            raise PersistenceError("transaction unavailable")
+        self._started = True
+        self._owner = threading.current_thread()
+        self._tx = self._context.__enter__()
+        return self._tx
+
+    def __exit__(self, exc_type, exc, traceback) -> bool:
+        if self._tx is None or self._finished:
+            raise PersistenceError("transaction unavailable")
+        if threading.current_thread() is not self._owner:
+            self._tx._failed = True
+            raise PersistenceError("transaction owner required")
+        try:
+            return self._context.__exit__(exc_type, exc, traceback)
+        finally:
+            self._finished = True
 
 
 class _Transaction:

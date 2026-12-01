@@ -1,6 +1,7 @@
 """Real-file transaction, lifetime, and recovery contracts."""
 from pathlib import Path
 import subprocess
+import sqlite3
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier, Event
@@ -147,3 +148,66 @@ def test_same_instance_concurrent_transactions(tmp_path):
 def test_creation_mode_is_0600_even_under_restrictive_umask(tmp_path):
     script = "from pathlib import Path; import os,sys; from quarantine_ifc.persistence import SQLiteState; os.umask(0o777); p=Path(sys.argv[1]); SQLiteState(p,key=b'k'*32,create=True).close(); assert p.stat().st_mode & 0o777 == 0o600"
     subprocess.run([sys.executable, "-c", script, str(tmp_path / "state")], check=True)
+
+
+@pytest.mark.parametrize("foreign_exception", [False, True])
+@pytest.mark.parametrize("owner_exception", [False, True])
+def test_wrong_thread_exit_poison_keeps_owner_rollback_available(tmp_path, foreign_exception, owner_exception):
+    path = tmp_path / "state"
+    state = SQLiteState(path, key=KEY, create=True)
+    cm = state.transaction()
+    tx = cm.__enter__()
+    tx.put("n", "a", b"private payload", expected_version=None)
+    with ThreadPoolExecutor(1) as pool:
+        foreign_error = RuntimeError("private payload") if foreign_exception else None
+        with pytest.raises(PersistenceError) as caught:
+            pool.submit(cm.__exit__, type(foreign_error) if foreign_exception else None, foreign_error, None).result(timeout=3)
+        assert str(path) not in str(caught.value)
+        assert "private payload" not in str(caught.value)
+        # Rejection must precede commit, while leaving owner cleanup possible.
+        with sqlite3.connect(path) as reader:
+            assert reader.execute("SELECT count(*) FROM records").fetchone() == (0,)
+        with pytest.raises(PersistenceError):
+            tx.get("n", "a")
+        if owner_exception:
+            # Standard context protocol preserves the owner's body exception.
+            assert cm.__exit__(RuntimeError, RuntimeError("owner error"), None) is False
+        else:
+            with pytest.raises(PersistenceError):
+                cm.__exit__(None, None, None)
+        with pytest.raises(PersistenceError):
+            tx.get("n", "a")
+        with state.transaction() as fresh:
+            assert fresh.get("n", "a") is None
+            fresh.put("n", "b", b"committed", expected_version=None)
+        # A different thread can acquire the instance lock after owner cleanup.
+        pool.submit(state.close).result(timeout=3)
+    with SQLiteState(path, key=KEY) as reopened:
+        with reopened.transaction() as fresh:
+            assert fresh.get("n", "a") is None
+            assert fresh.get("n", "b").payload == b"committed"
+
+
+def test_state_context_entry_has_bounded_lock_wait(tmp_path):
+    state = SQLiteState(tmp_path / "state", key=KEY, create=True)
+    active, release = Event(), Event()
+    def hold():
+        with state.transaction():
+            active.set()
+            assert release.wait(timeout=5)
+    def enter():
+        with state:
+            pass
+    with ThreadPoolExecutor(2) as pool:
+        owner = pool.submit(hold)
+        assert active.wait(timeout=3)
+        contender = pool.submit(enter)
+        try:
+            with pytest.raises(PersistenceError):
+                contender.result(timeout=2)
+        finally:
+            release.set()
+            owner.result(timeout=3)
+    with state:
+        with state.transaction() as tx:
+            tx.put("n", "a", b"usable", expected_version=None)
