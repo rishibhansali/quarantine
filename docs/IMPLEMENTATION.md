@@ -123,3 +123,43 @@ feature-branch verification: 468 tests passed with Docker enabled, wheel/sdist
 build and installed-wheel dependency check passed, real demo showed one allowed
 effect and zero processor calls/effects for denied disclosure. Final integration
 review, GitHub CI and MAIN verification remain pending.
+
+PR #3 subsequently merged as e2d6589. Ubuntu PR CI and final independent review
+passed. MAIN verification passed 468 tests with real Docker enabled, build,
+installed-wheel checks and both examples. Worker branches/worktrees were removed;
+only the pre-existing user workspace remained. Contributor API returned Rishi only.
+
+## Batch 4 — durable state foundations (M3, first increment)
+
+Use Python's bundled SQLite for transactional local records and HMAC-SHA256 for
+integrity while the host protects a separate key. This follows the planned SQLite
+MVP; PostgreSQL would add a service before multi-host execution is needed. Do not
+confuse authenticated storage with encryption or complete rollback protection.
+
+| Owner | Exclusive files | Deliverable |
+|---|---|---|
+| persistence worker | `src/quarantine_ifc/persistence.py`, `tests/integration/test_persistence.py`, `tests/security/test_persistence_integrity.py`, `docs/tasks/persistence-report.md` | Atomic versioned records, authenticated catalog, real SQLite crash/concurrency tests |
+| checkpoint worker | `src/quarantine_ifc/checkpoints.py`, `tests/integration/test_checkpoints.py`, `tests/security/test_checkpoint_integrity.py`, `docs/tasks/checkpoints-report.md` | Bounded authenticated provenance snapshots retaining original references and all labels |
+| coordinator | Other files, shared docs/config and integration | Connect snapshot bytes to durable records, independent reviews, real restart demo, CI and MAIN acceptance |
+
+Exact contracts and test-first steps: [persistence](tasks/persistence.md) and
+[checkpoints](tasks/checkpoints.md). These independent components exchange opaque
+bytes only. Review each, integrate with separate no-ff merges, then demonstrate
+restart retention and tamper rejection using real local files. Approvals, budget
+reservations, durable effect audit and runtime resume follow on the transaction
+API; this first increment does not satisfy all of M3 or authorize effect replay.
+
+Pay particular attention to caught exceptions committing partial work, deleted
+rows looking like new authority, complete-database rollback limits, wrong expected
+checkpoint sequence, and correctly authenticated but structurally invalid lineage.
+The tasks assign explicit tests for each. No new dependency/server, live data or
+paid model invocation is needed.
+
+Both foundation components passed independent review; persistence lifecycle
+findings were fixed and re-reviewed. Separate no-ff merges preserve rollback.
+The coordinator added an integrated real-file example with a fresh interpreter,
+verified stale checkpoint and database tamper rejection, and added its
+installed-wheel run to CI. Combined feature-branch evidence: 603 tests passed
+with Docker enabled, build and installed-wheel pip check passed, and the actual
+installed-package restart demo passed. Final integration review, CI and MAIN
+verification remain pending. Full M3 approval/budget/effect recovery remains future work.
