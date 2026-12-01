@@ -184,9 +184,10 @@ class SQLiteState:
         Enter and finalize it on one thread. Returned records remain tentative
         until context exit commits; never perform effects or await inside it.
 
-        A rejected cross-thread exit poisons the transaction but leaves this
-        context usable for owner-thread exit, which rolls back and releases the
-        lock. The owner must still finalize it; thread abandonment is unsupported.
+        A cross-thread exit admitted while active poisons the transaction but
+        leaves owner-thread rollback available. Once owner finalization starts,
+        new invalidations reject without cancelling commit. The owner must still
+        finalize the context; thread abandonment is unsupported.
         """
         return _TransactionContext(self)
 
@@ -223,10 +224,13 @@ class SQLiteState:
                     raise PersistenceError("state verification failed") from None
                 raise
         finally:
-            if tx is not None:
-                tx._ended = True
-                self._active = None
-            self._lock.release()
+            try:
+                if tx is not None:
+                    tx._end()
+            finally:
+                if tx is not None:
+                    self._active = None
+                self._lock.release()
 
     def close(self) -> None:
         if not self._lock.acquire(timeout=1):
@@ -286,8 +290,9 @@ class _TransactionContext:
         if self._tx is None or self._finished:
             raise PersistenceError("transaction unavailable")
         if threading.current_thread() is not self._owner:
-            self._tx._failed = True
+            self._tx.invalidate()
             raise PersistenceError("transaction owner required")
+        self._tx._begin_finalization()
         try:
             return self._context.__exit__(exc_type, exc, traceback)
         finally:
@@ -307,26 +312,57 @@ class StateTransaction:
         self._identity = identity
         self._catalog = catalog
         self._thread = threading.current_thread()
-        self._ended = False
+        self._lifecycle_lock = threading.Lock()
+        self._phase = "active"
         self._failed = False
+
+    @contextmanager
+    def _lifecycle(self) -> Iterator[None]:
+        # Only lifecycle flags are protected here, never SQLite I/O or callbacks.
+        if not self._lifecycle_lock.acquire(timeout=1):
+            raise PersistenceError("transaction busy")
+        try:
+            yield
+        finally:
+            self._lifecycle_lock.release()
+
+    def _begin_finalization(self) -> None:
+        with self._lifecycle():
+            if self._phase != "active" or threading.current_thread() is not self._thread:
+                raise PersistenceError("transaction unavailable")
+            # Linearization boundary: _failed cannot change after this point.
+            self._phase = "finalizing"
+
+    def _end(self) -> None:
+        with self._lifecycle():
+            self._phase = "ended"
+
+    def _poison(self) -> bool:
+        with self._lifecycle():
+            if self._phase != "active":
+                return False
+            self._failed = True
+            return True
 
     def invalidate(self) -> None:
         """Irreversibly fail this transaction without rolling back or unlocking.
 
         Owner calls are idempotent even after a storage failure. Foreign-thread
-        calls poison and reject; only the owner may finalize the context. Normal
-        owner exit rolls back and raises ``PersistenceError``. Ended instances
-        reject without affecting any later transaction.
+        calls admitted while active poison and reject; only the owner may
+        finalize the context. Normal owner exit then rolls back and raises
+        ``PersistenceError``. Calls after the synchronized start of finalization
+        reject as unavailable without poisoning or promising cancellation of
+        commit. Ended instances likewise reject without affecting later work.
         """
-        if self._ended:
+        if not self._poison():
             raise PersistenceError("transaction unavailable")
-        self._failed = True
         if threading.current_thread() is not self._thread:
             raise PersistenceError("transaction owner required")
 
     def _check(self, namespace: str, record_id: str) -> None:
-        if self._ended or self._failed or threading.current_thread() is not self._thread:
-            raise PersistenceError("transaction unavailable")
+        with self._lifecycle():
+            if self._phase != "active" or self._failed or threading.current_thread() is not self._thread:
+                raise PersistenceError("transaction unavailable")
         validate_identifier(namespace)
         validate_identifier(record_id)
 
@@ -338,10 +374,10 @@ class StateTransaction:
             row = self._state._connection.execute("SELECT version, payload FROM records WHERE namespace=? AND record_id=?", (namespace, record_id)).fetchone()
             return None if row is None else StoredRecord(*row)
         except (sqlite3.Error, ValueError, TypeError, OverflowError):
-            self._failed = True
+            self._poison()
             raise PersistenceError("state read failed") from None
         except BaseException:
-            self._failed = True
+            self._poison()
             raise
 
     def put(self, namespace: str, record_id: str, payload: bytes, *, expected_version: int | None) -> StoredRecord:
@@ -364,11 +400,11 @@ class StateTransaction:
             self._catalog[namespace, record_id] = (record.version, mac)
             return record
         except ConflictError:
-            self._failed = True
+            self._poison()
             raise
         except (sqlite3.Error, ValueError, TypeError, OverflowError):
-            self._failed = True
+            self._poison()
             raise PersistenceError("state write failed") from None
         except BaseException:
-            self._failed = True
+            self._poison()
             raise

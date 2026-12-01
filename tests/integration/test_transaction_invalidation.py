@@ -1,7 +1,10 @@
 """Domain failures abort caller-owned transactions without taking over cleanup."""
 
 from concurrent.futures import ThreadPoolExecutor
+from queue import Queue
 import sqlite3
+from threading import Event
+from time import monotonic
 
 import pytest
 
@@ -149,3 +152,155 @@ def test_ended_transaction_cannot_invalidate_new_transaction(tmp_path, invalidat
     with SQLiteState(path, key=KEY) as reopened:
         with reopened.transaction() as fresh:
             assert fresh.get("n", "kept").payload == b"committed"
+
+
+def _misuse(tx, context, operation):
+    """Exercise each public path that can poison an active transaction."""
+    try:
+        if operation == "invalidate":
+            tx.invalidate()
+        elif operation == "exit":
+            context.__exit__(None, None, None)
+        elif operation == "get":
+            tx.get("n", "kept")
+        else:
+            tx.put("n", "other", b"unexpected", expected_version=None)
+    except PersistenceError as error:
+        return str(error)
+    return None
+
+
+@pytest.mark.parametrize("operation", ["invalidate", "exit", "get", "put"])
+def test_foreign_failure_before_finalization_forces_rollback(tmp_path, operation):
+    path = tmp_path / "state"
+    with SQLiteState(path, key=KEY, create=True) as state:
+        with ThreadPoolExecutor(1) as pool:
+            with pytest.raises(PersistenceError):
+                context = state.transaction()
+                with context as tx:
+                    tx.put("n", "kept", b"discard", expected_version=None)
+                    assert pool.submit(_misuse, tx, context, operation).result(timeout=3)
+    with SQLiteState(path, key=KEY) as reopened:
+        with reopened.transaction() as tx:
+            assert tx.get("n", "kept") is None
+
+
+@pytest.mark.parametrize("operation", ["invalidate", "exit", "get", "put"])
+@pytest.mark.parametrize("statement", ["UPDATE metadata", "COMMIT"])
+def test_foreign_failure_after_finalization_does_not_poison(tmp_path, operation, statement):
+    path = tmp_path / "state"
+    reached, release = Event(), Event()
+    handles = Queue()
+    timeouts = []
+
+    def pause(sql):
+        if sql.startswith(statement):
+            reached.set()
+            if not release.wait(timeout=5):
+                timeouts.append(sql)
+
+    with SQLiteState(path, key=KEY, create=True) as state:
+        # SQLite tracing pauses real finalization I/O, after its commit decision.
+        state._connection.set_trace_callback(pause)
+
+        def owner():
+            context = state.transaction()
+            with context as tx:
+                tx.put("n", "kept", b"committed", expected_version=None)
+                handles.put((context, tx))
+
+        with ThreadPoolExecutor(1) as pool:
+            future = pool.submit(owner)
+            try:
+                assert reached.wait(timeout=3)
+                context, tx = handles.get(timeout=1)
+                error = _misuse(tx, context, operation)
+                # Observe the failure flag because a late poison previously
+                # claimed cancellation even though the row was then committed.
+                poisoned = tx._failed
+            finally:
+                release.set()
+                future.result(timeout=3)
+                state._connection.set_trace_callback(None)
+        assert error is not None
+        if operation in ("invalidate", "exit"):
+            assert error == "transaction unavailable"
+        assert poisoned is False
+        assert not timeouts
+    with SQLiteState(path, key=KEY) as reopened:
+        with reopened.transaction() as tx:
+            assert tx.get("n", "kept").payload == b"committed"
+            assert tx.get("n", "other") is None
+
+
+def test_owner_invalidation_during_commit_rejects_unavailable(tmp_path):
+    attempts = []
+    with SQLiteState(tmp_path / "state", key=KEY, create=True) as state:
+        context = state.transaction()
+        with context as tx:
+            tx.put("n", "kept", b"committed", expected_version=None)
+
+            def during_commit(sql):
+                if sql == "COMMIT":
+                    attempts.append(_misuse(tx, context, "invalidate"))
+
+            state._connection.set_trace_callback(during_commit)
+        state._connection.set_trace_callback(None)
+        assert attempts == ["transaction unavailable"]
+        assert tx._failed is False
+        with state.transaction() as fresh:
+            assert fresh.get("n", "kept").payload == b"committed"
+
+
+@pytest.mark.parametrize("operation", ["invalidate", "exit", "get", "put"])
+def test_reader_delayed_commit_rejects_late_poison(tmp_path, operation):
+    path = tmp_path / "state"
+    committing = Event()
+    handles = Queue()
+    with SQLiteState(path, key=KEY, create=True) as state:
+        state._connection.set_trace_callback(
+            lambda sql: committing.set() if sql == "COMMIT" else None
+        )
+        # Retain a real SHARED read lock; the writer can modify but cannot commit.
+        with sqlite3.connect(path, isolation_level=None) as reader:
+            reader.execute("BEGIN")
+            reader.execute("SELECT count(*) FROM records").fetchone()
+
+            def owner():
+                context = state.transaction()
+                with context as tx:
+                    tx.put("n", "kept", b"committed", expected_version=None)
+                    handles.put((context, tx))
+
+            with ThreadPoolExecutor(1) as pool:
+                future = pool.submit(owner)
+                try:
+                    assert committing.wait(timeout=3)
+                    # A new reader being denied proves COMMIT reached PENDING,
+                    # not merely that its trace callback ran before SQLite I/O.
+                    deadline = monotonic() + 0.75
+                    with sqlite3.connect(path, timeout=0) as probe:
+                        while True:
+                            try:
+                                probe.execute("SELECT count(*) FROM records").fetchone()
+                            except sqlite3.OperationalError as error:
+                                assert error.sqlite_errorcode == sqlite3.SQLITE_BUSY
+                                break
+                            assert monotonic() < deadline, "writer never reached pending commit"
+                    assert not future.done()
+                    context, tx = handles.get(timeout=1)
+                    error = _misuse(tx, context, operation)
+                    poisoned = tx._failed
+                finally:
+                    reader.execute("ROLLBACK")
+                    future.result(timeout=3)
+                    state._connection.set_trace_callback(None)
+                assert error is not None
+                if operation in ("invalidate", "exit"):
+                    assert error == "transaction unavailable"
+                assert poisoned is False
+        with state.transaction() as tx:
+            assert tx.get("n", "kept").payload == b"committed"
+    with SQLiteState(path, key=KEY) as reopened:
+        with reopened.transaction() as tx:
+            assert tx.get("n", "kept").payload == b"committed"
