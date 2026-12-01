@@ -16,6 +16,17 @@ poison and reject, preserving owner-thread finalization. Ended instances reject
 without changing a new transaction. Use actual thread identity consistently
 where needed; do not expand to hostile host-Python or abandoned-owner recovery.
 
+Finalization and invalidation must have a synchronized ordering boundary.
+Invalidation admitted before finalization must force rollback. Once owner
+finalization begins atomically, new invalidation attempts reject as unavailable
+without marking the transaction failed or promising rollback. This is not an
+asynchronous cancellation API for SQLite COMMIT. Apply the same ordering to
+foreign context exit and failure paths that poison state; no unguarded failure
+flag writes may claim to invalidate a transaction after the commit decision.
+Do not hold a new lifecycle lock across potentially blocking SQLite I/O.
+Add deterministic overlap tests, including a real SQLite reader delaying COMMIT,
+plus before-finalization rollback and after-finalization rejection cases.
+
 Tests first: successful write then explicit invalidation; caught domain exception
 followed by invalidation; repeated invalidation; get/put rejection; previously
 poisoned transaction; foreign-thread rejection plus owner rollback/lock reuse;
