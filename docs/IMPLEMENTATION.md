@@ -163,3 +163,30 @@ installed-wheel run to CI. Combined feature-branch evidence: 603 tests passed
 with Docker enabled, build and installed-wheel pip check passed, and the actual
 installed-package restart demo passed. Final integration review, CI and MAIN
 verification remain pending. Full M3 approval/budget/effect recovery remains future work.
+
+PR #4 merged as e6851bf. Main CI passed. Fresh MAIN verification on 2026-12-01
+passed all 603 tests with Docker enabled, wheel/sdist build, installed-wheel
+dependency checks, core/runtime/Docker demos and fresh-process checkpoint demo.
+Independent integration audit found no actionable defects, with 211 targeted
+tests and additional cross-component restoration/cancellation probes passing.
+
+## Batch 5 — transactional approvals and budgets
+
+The next slice reuses caller-owned SQLite transactions so approval consumption
+and budget reservation can commit atomically. Separate committing domain stores
+would lose this property; dedicated SQL tables would need unnecessary integrity
+schema changes. No additional service or dependency is needed.
+
+First add the public transaction type and irreversible invalidation operation
+specified in [transaction-invalidation](tasks/transaction-invalidation.md).
+Then implement separate approval and budget namespaces with strict bounded
+records, independent reviews and cross-domain rollback tests. Approval bindings
+must include adapter destination, capability identity and resource version in
+addition to the current gateway request hash. Preview bytes require reader
+authorization. Budget reservations survive uncertain execution and restart.
+
+Ownership: the prerequisite worker owns persistence.py, its dedicated new test
+file and report; the coordinator owns shared documentation and integration.
+Approval/budget file assignments will be recorded before their dispatch.
+Gateway approval acceptance, durable capabilities, effect ledger and resume
+remain a later integration gate; standalone domain records do not enable them.
