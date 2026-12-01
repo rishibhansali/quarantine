@@ -248,3 +248,23 @@ def test_reservation_cas_conflict_rolls_back_run_update(world, monkeypatch):
             transition(world, "start")
     assert read(world) == before
     assert transition(world, "start").version == 2
+
+
+@pytest.mark.parametrize("remaining", [(1, 0, 0, 0), (1, 20, 0, 0), (1, 0, 15, 0),
+                                       (1, 0, 0, 10), (1, 20, 15, 10)])
+@pytest.mark.parametrize("method", ["start", "release", "settle"])
+def test_active_transitions_allow_legitimate_multi_reservation_residuals(world, remaining, method):
+    _, _, Amount, _ = world
+    reserve(world)
+    reserve(world, "second", amount=Amount(*remaining))
+    if method == "settle":
+        transition(world, "start")
+    args = {"accounted": Amount(1, 40, 30, 20)} if method == "settle" else {}
+    result = transition(world, method, **args)
+    assert result.state == {"start": "in_flight", "release": "released", "settle": "settled"}[method]
+    if method == "start":
+        transition(world, "settle", accounted=Amount(1, 40, 30, 20))
+    assert read(world).reserved == Amount(*remaining)
+    assert transition(world, "start", reservation_id="second").state == "in_flight"
+    transition(world, "settle", reservation_id="second", accounted=Amount(*remaining))
+    assert read(world).reserved == Amount(0, 0, 0, 0)

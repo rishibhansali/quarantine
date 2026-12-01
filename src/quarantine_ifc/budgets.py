@@ -123,6 +123,11 @@ def _subtract(a: BudgetAmount, b: BudgetAmount) -> BudgetAmount:
     return BudgetAmount(*(x - y for x, y in zip(_units(a), _units(b))))
 
 
+def _aggregate(amount: BudgetAmount) -> None:
+    # Every held or settled attempt has at least one nonrefundable step.
+    _require(amount.steps > 0 or not any(_units(amount)))
+
+
 def _record_header(record) -> None:
     _require(type(record.format) is int and record.format == 1)
     validate_identifier(record.run_id)
@@ -153,8 +158,7 @@ class BudgetRecord:
         object.__setattr__(self, "limits", _typed(self.limits, BudgetLimits))
         for name in ("spent", "reserved"):
             amount = _typed(getattr(self, name), BudgetAmount)
-            # Every held or settled attempt has at least one nonrefundable step.
-            _require(amount.steps > 0 or not any(_units(amount)))
+            _aggregate(amount)
             object.__setattr__(self, name, amount)
         _times(self, "created_at", "deadline", "last_checked_at")
         _require(self.deadline == self.created_at + timedelta(seconds=self.limits.max_wall_seconds))
@@ -350,7 +354,9 @@ class BudgetStore:
             _require(record.started_at < budget.deadline)
         _within(record.amount, _ceiling(budget.limits))
         if record.state in ("reserved", "in_flight"):
-            _within(record.amount, budget.reserved)
+            # Other held attempts must form a valid aggregate even before start.
+            # Subtraction also rejects a reservation exceeding the run's hold.
+            _aggregate(_subtract(budget.reserved, record.amount))
         if record.accounted is not None:
             _within(record.accounted, budget.spent)
         return key, record

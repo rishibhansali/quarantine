@@ -229,3 +229,35 @@ def test_nested_duplicate_keys_missing_fields_and_envelope_version(world):
             tx.put("budgets-v1", "run", payload, expected_version=old.version)
         with pytest.raises(Error):
             read(world)
+
+
+@pytest.mark.parametrize("dimension", ["input_tokens", "output_tokens", "cost_micro_usd"])
+@pytest.mark.parametrize("method", ["start", "release", "settle"])
+def test_active_transition_rejects_impossible_residual_and_poisons(world, dimension, method):
+    state, store, Amount, Error = world
+    reserve(world)
+    if method == "settle":
+        transition(world, "start")
+    key = hashlib.sha256(b'["run","attempt"]').hexdigest()
+    with state.transaction() as tx:
+        old = tx.get("reservations-v1", key)
+        payload = json.loads(old.payload)
+        payload["amount"][dimension] //= 2
+        corrupted = tx.put("reservations-v1", key, json.dumps(payload).encode(),
+                           expected_version=old.version)
+        budget_before = tx.get("budgets-v1", "run")
+    args = dict(run_id="run", reservation_id="attempt", request_hash=HASH, now=NOW)
+    if method == "settle":
+        args["accounted"] = Amount(**payload["amount"])
+    with pytest.raises(PersistenceError):
+        with state.transaction() as tx:
+            tx.put("other", "prior", b"must roll back", expected_version=None)
+            with pytest.raises(Error):
+                getattr(store, method)(tx, **args)
+            with pytest.raises(PersistenceError):
+                tx.get("other", "prior")
+    with state.transaction() as tx:
+        assert tx.get("other", "prior") is None
+        # Exact bytes and storage versions, including state/timestamps, survive.
+        assert tx.get("budgets-v1", "run") == budget_before
+        assert tx.get("reservations-v1", key) == corrupted
