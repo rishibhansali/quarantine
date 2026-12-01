@@ -1,7 +1,10 @@
 # Quarantine — product and software requirements
 
 **Status:** implementation authorized 2026-11-30. Provenance, policy, capabilities
-and a process-local gateway with a synthetic example are implemented. Remaining
+and a process-local gateway with a synthetic example are implemented. Bounded
+offline execution, authenticated state/checkpoints, persistent approval records
+and budget reservations are also implemented; durable execution integration is
+still pending. Remaining
 sections specify target behavior, not completed features.
 Roadmap weeks are now ordered milestones rather than elapsed-time requirements.
 

@@ -41,6 +41,7 @@ python3 -m venv .venv-wheel
 .venv-wheel/bin/python -m pip check
 .venv-wheel/bin/python -c 'from quarantine_ifc.provenance import ProvenanceStore; from quarantine_ifc.policy import Policy; from quarantine_ifc.capabilities import CapabilityStore; from importlib.metadata import version; assert version("quarantine-ifc") == "0.0.0"'
 .venv-wheel/bin/python examples/core_boundary.py
+.venv-wheel/bin/python -m pytest tests/integration/test_authorization_transaction.py -q
 ```
 
 No API keys, environment variables, database, Docker, or external services are
